@@ -112,6 +112,11 @@ export function mastodonAuthorizeUrl(instance: string, app: MastodonApp, state: 
     response_type: 'code',
     scope: app.scopes,
     state,
+    // Always show the sign-in form. Without it an instance that already has a
+    // session in the sign-in window silently authorizes that account again, so
+    // a second account on the same server can never be added ("already
+    // connected"); App Review hit this path with a demo account.
+    force_login: 'true',
   });
   return `${instance}/oauth/authorize?${params}`;
 }

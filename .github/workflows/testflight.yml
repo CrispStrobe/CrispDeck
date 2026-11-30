@@ -92,6 +92,10 @@ jobs:
           INPUT_INTERNAL_ONLY: ${{ inputs.internal_only }}
           INPUT_BUILD_ID: ${{ inputs.build_id }}
           INPUT_TESTERS: ${{ inputs.testers }}
+          ASC_DEMO_BSKY_HANDLE: ${{ secrets.ASC_DEMO_BSKY_HANDLE }}
+          ASC_DEMO_BSKY_APP_PASSWORD: ${{ secrets.ASC_DEMO_BSKY_APP_PASSWORD }}
+          ASC_DEMO_MASTODON_EMAIL: ${{ secrets.ASC_DEMO_MASTODON_EMAIL }}
+          ASC_DEMO_MASTODON_PASSWORD: ${{ secrets.ASC_DEMO_MASTODON_PASSWORD }}
         run: |
           set -euo pipefail
           args=("$INPUT_PLATFORM")

@@ -32,11 +32,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import client  # noqa: E402
+import review as review_details  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 META = json.loads((HERE / "metadata.json").read_text())
@@ -121,22 +123,21 @@ def export_compliance(build: dict) -> None:
 
 
 def review_detail(app: str) -> None:
+    try:
+        attributes = review_details.attributes(
+            META["review"], review_details.environment(os.environ.get("ASC_ENV_FILE")))
+    except review_details.MissingSecret as missing:
+        # A TestFlight upload must not fail over review copy; leave what Apple
+        # already holds rather than sending unexpanded placeholders.
+        print(f"   beta app review contact: left unchanged ({missing} not set)")
+        return
     doc = client.expect("GET", f"/v1/apps/{app}/betaAppReviewDetail")
     detail_id = doc["data"]["id"]
-    r = META["review"]
     client.expect(
         "PATCH",
         f"/v1/betaAppReviewDetails/{detail_id}",
-        {"data": {"type": "betaAppReviewDetails", "id": detail_id, "attributes": {
-            "contactFirstName": r["firstName"],
-            "contactLastName": r["lastName"],
-            "contactEmail": r["email"],
-            # Omitting this returns 409 ENTITY_ERROR.ATTRIBUTE.REQUIRED and
-            # rejects every other field in the same request.
-            "contactPhone": r["phone"],
-            "demoAccountRequired": r["demoAccountRequired"],
-            "notes": r["notes"],
-        }}},
+        {"data": {"type": "betaAppReviewDetails", "id": detail_id,
+                  "attributes": attributes}},
     )
     print("   beta app review contact: set")
 
