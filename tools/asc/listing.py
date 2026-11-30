@@ -108,6 +108,12 @@ def main() -> int:
     if not editable_versions:
         raise SystemExit("no editable App Store version")
 
+    # Release notes exist only for updates: the first version on a platform
+    # rejects whatsNew, so it is sent where an earlier version is on sale.
+    live_platforms = {v["attributes"]["platform"] for v in versions
+                      if v["attributes"].get("appStoreState") in ("READY_FOR_SALE",
+                                                                   "REPLACED_WITH_NEW_VERSION")}
+
     for version in editable_versions:
         platform = version["attributes"]["platform"]
         locs = {loc["attributes"]["locale"]: loc for loc in client.paged(
@@ -118,6 +124,8 @@ def main() -> int:
                 "supportUrl": app["supportUrl"], "marketingUrl": app["marketingUrl"],
                 "promotionalText": copy["promotionalText"],
             }
+            if platform in live_platforms and copy.get("whatsNew"):
+                attributes["whatsNew"] = copy["whatsNew"]
             if locale in locs:
                 loc_id = locs[locale]["id"]
                 change("PATCH", f"/v1/appStoreVersionLocalizations/{loc_id}", {
