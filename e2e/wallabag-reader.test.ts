@@ -117,7 +117,7 @@ test('hides the reader for no credentials, a URL alone, and corrupt saved creden
   expect(requests).toEqual([]);
 });
 
-test('requires a successful saved-session probe, then reads, pages, stars and archives articles', async ({ page }) => {
+test('requires a successful saved-session probe, then reads, scrolls, stars and archives articles', async ({ page }) => {
   const server = await wallabagServer(page);
   const gate = deferred();
   server.probeGate = gate.promise;
@@ -132,9 +132,12 @@ test('requires a successful saved-session probe, then reads, pages, stars and ar
   expect(saved).not.toContain('test-reader-password');
   expect(saved).not.toContain('test-reader-access-token');
 
-  await page.getByRole('button', { name: 'Next page', exact: true }).click();
+  // Endless scrolling replaced the page buttons: reaching the end of the list
+  // appends the next page in place and keeps the first one.
+  await expect(page.getByRole('button', { name: 'Next page', exact: true })).toHaveCount(0);
+  await page.locator('[data-wallabag-entry="30"]').scrollIntoViewIfNeeded();
   await expect(page.locator('[data-wallabag-entry="31"]')).toBeVisible();
-  await page.getByRole('button', { name: 'Previous page', exact: true }).click();
+  await expect(page.locator('[data-wallabag-entry="1"]')).toHaveCount(1);
   await page.locator('[data-wallabag-entry="1"]').click();
   await expect(page.getByRole('heading', { name: 'Read at your own pace' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Related article' })).toHaveAttribute('href', 'https://articles.example/related');
