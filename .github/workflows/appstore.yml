@@ -76,6 +76,10 @@ jobs:
           ASC_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
           ASC_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_DEMO_BSKY_HANDLE: ${{ secrets.ASC_DEMO_BSKY_HANDLE }}
+          ASC_DEMO_BSKY_APP_PASSWORD: ${{ secrets.ASC_DEMO_BSKY_APP_PASSWORD }}
+          ASC_DEMO_MASTODON_EMAIL: ${{ secrets.ASC_DEMO_MASTODON_EMAIL }}
+          ASC_DEMO_MASTODON_PASSWORD: ${{ secrets.ASC_DEMO_MASTODON_PASSWORD }}
           INPUT_PLATFORM: ${{ inputs.platform }}
           INPUT_TASK: ${{ inputs.task }}
         run: |
