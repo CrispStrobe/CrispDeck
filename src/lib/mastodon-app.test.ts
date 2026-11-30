@@ -124,6 +124,13 @@ describe('mastodonAuthorizeUrl', () => {
     expect(url.searchParams.get('scope')).toBe(MASTODON_SCOPES);
     expect(url.searchParams.get('state')).toBe('st');
   });
+
+  it('forces the sign-in form so a second account on the same instance can be added', () => {
+    const url = new URL(mastodonAuthorizeUrl(INSTANCE, {
+      client_id: 'cid', client_secret: 'x', redirect_uri: REDIRECT, scopes: MASTODON_SCOPES,
+    }, 'st'));
+    expect(url.searchParams.get('force_login')).toBe('true');
+  });
 });
 
 describe('revokeMastodonToken', () => {
