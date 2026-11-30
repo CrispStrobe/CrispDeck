@@ -19,6 +19,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import client  # noqa: E402
+import review as review_details  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent
 META = json.loads((HERE / "metadata.json").read_text())
@@ -53,8 +54,21 @@ def main() -> int:
                         help="push the listing copy only, leaving the review contact "
                              "and notes untouched — for when the rewritten notes "
                              "describe a demo account that does not exist yet")
+    parser.add_argument("--env-file",
+                        help="KEY=VALUE file holding the ASC_DEMO_* review secrets "
+                             "(e.g. ~/code/.env); the process environment wins")
     args = parser.parse_args()
     dry_run = args.dry_run
+    review_attrs = None
+    if not args.skip_review_details:
+        # Resolve before touching anything, so a missing secret stops the run
+        # instead of leaving a half-updated listing behind.
+        try:
+            review_attrs = review_details.attributes(
+                META["review"], review_details.environment(args.env_file))
+        except review_details.MissingSecret as missing:
+            raise SystemExit(f"review details need {missing}; set it in the "
+                             "environment or pass --env-file")
     app = META["app"]
 
     info = editable_info()
@@ -127,22 +141,7 @@ def main() -> int:
             print(f"{platform} review details: skipped (--skip-review-details)")
             continue
 
-        r = META["review"]
-        attributes = {"contactFirstName": r["firstName"],
-                      "contactLastName": r["lastName"], "contactEmail": r["email"],
-                      "contactPhone": r["phone"],
-                      "demoAccountRequired": r["demoAccountRequired"],
-                      "notes": r["notes"]}
-        # A social client has nothing to show behind a sign-in wall, so the
-        # demo account is not optional in practice. Empty strings are rejected,
-        # so the keys are only sent once they actually hold something.
-        if r["demoAccountRequired"]:
-            for key in ("demoAccountName", "demoAccountPassword"):
-                if not r.get(key):
-                    raise SystemExit(
-                        f"demoAccountRequired is true but {key} is empty in metadata.json")
-                attributes[key] = r[key]
-
+        attributes = review_attrs
         status, review = client.call(
             "GET", f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail")
         if status == 200 and review.get("data"):
