@@ -413,6 +413,7 @@ export const translations = {
       noBluesky: 'No Bluesky accounts connected.',
       noMastodon: 'No Mastodon accounts connected.',
       noThreads: 'No Threads accounts connected.',
+      wallabagTitle: 'Wallabag',
       threadsMobileUnavailable: 'Threads sign-in is not available in the iPhone, iPad and Android app yet. Connect Threads in CrispDeck for Mac, Windows, Linux or on the web.',
       threadsHint: 'Threads uses Meta OAuth. You need a Meta Developer App with the Threads API enabled.',
       instance: 'Instance',

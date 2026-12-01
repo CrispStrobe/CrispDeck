@@ -192,7 +192,7 @@ export default {
       oauthRecommended: 'OAuth (recomendado)', appPassword: 'Contraseña de app',
       handle: 'Handle', connectOAuth: 'Conectar con OAuth', reconnectOAuth: 'Reconectar con OAuth', addAccount: 'Agregar cuenta',
       noBluesky: 'Sin cuentas Bluesky.', noMastodon: 'Sin cuentas Mastodon.', noThreads: 'Sin cuentas Threads.',
-      threadsHint: 'Threads usa Meta OAuth. Necesitas una app de desarrollador Meta con la API de Threads habilitada.',
+      threadsMobileUnavailable: 'El inicio de sesión en Threads aún no está disponible en la app para iPhone, iPad y Android. Conecta Threads en CrispDeck para Mac, Windows, Linux o en la web.', wallabagTitle: 'Wallabag', threadsHint: 'Threads usa Meta OAuth. Necesitas una app de desarrollador Meta con la API de Threads habilitada.',
       instance: 'Instancia', authorizeOAuth: 'Autorizar con OAuth',
       handlePlaceholder: 'tu-handle.bsky.social', instancePlaceholder: 'mastodon.social',
       appPasswordPlaceholder: 'xxxx-xxxx-xxxx-xxxx',

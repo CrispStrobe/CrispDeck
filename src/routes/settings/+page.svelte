@@ -1275,7 +1275,7 @@
 
   <!-- Wallabag (read-it-later; the Reader appears under Library once connected) -->
   <section class="mb-8">
-    <h2 class="text-lg font-semibold mb-3">Wallabag</h2>
+    <h2 class="text-lg font-semibold mb-3">{i18n.t.settings.wallabagTitle}</h2>
     <div class="p-4 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)]">
       <div id="wallabag-settings">
         <label for="wallabag-url" class="text-sm text-[var(--color-text-muted)]">{i18n.t.linkMenu.wallabagInstance}</label>
