@@ -6,7 +6,7 @@
   import { base } from '$app/paths';
   import { goto } from '$app/navigation';
   import { onMount, onDestroy, tick } from 'svelte';
-  import { Rss, Loader2, Inbox, EyeOff, User, Globe, SlidersHorizontal, RefreshCw, ChevronDown, Hash, Users, Search, Pin, PinOff, Info } from '@lucide/svelte';
+  import { Rss, Loader2, Inbox, EyeOff, User, Globe, SlidersHorizontal, RefreshCw, ChevronDown, Hash, Users, Search, Pin, PinOff, Info, X } from '@lucide/svelte';
   import { i18n } from '$lib/i18n.svelte';
   import { toast } from '$lib/toast.svelte';
   import { swallow } from '$lib/debug-log';
@@ -659,6 +659,40 @@
     void cacheFeed(key, plain).catch(error => swallow('feed.cache', error));
   }
 
+  /**
+   * Bluesky accounts whose OAuth session did not come back. 'unavailable' is
+   * usually the network not being ready yet at app launch: retried quietly.
+   * 'expired' needs a new sign-in, offered right here instead of in Settings.
+   */
+  let sessionIssues = $state<{ account: Account; reason: 'expired' | 'unavailable' }[]>([]);
+  let reconnectingId = $state<number | null>(null);
+  let reconnectAttempt = 0;
+  let sessionRetries = 0;
+  let sessionRetryTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleSessionRetry() {
+    clearTimeout(sessionRetryTimer);
+    if (!sessionIssues.length) { sessionRetries = 0; return; }
+    if (!sessionIssues.some(issue => issue.reason === 'unavailable') || sessionRetries >= 3) return;
+    // retryDegradedClients() allows one attempt per 15 s.
+    sessionRetryTimer = setTimeout(() => { sessionRetries++; void loadFeed(); }, 16_000 * (sessionRetries + 1));
+  }
+  onDestroy(() => clearTimeout(sessionRetryTimer));
+  async function reconnectAccount(account: Account) {
+    // A new tap supersedes a sign-in abandoned in the browser (which would
+    // otherwise wait for its redirect for minutes).
+    const attempt = ++reconnectAttempt;
+    reconnectingId = account.id;
+    try {
+      const { reconnectBlueskyAccount } = await import('$lib/reconnect');
+      await reconnectBlueskyAccount(account);
+    } catch (e) {
+      swallow('feed.reconnect', e);
+      if (attempt === reconnectAttempt) toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (attempt === reconnectAttempt) reconnectingId = null;
+    }
+  }
+
   async function loadFeed(request = beginRequest()): Promise<number | undefined> {
     if (!currentRequest(request)) return;
     const view = currentView();
@@ -682,7 +716,7 @@
       // Don't clear posts — keep this view's cached content visible while loading.
       cursors = {};
       const allPosts: UnifiedPost[] = [];
-      const degradedHandles: string[] = [];
+      const degradedAccounts: Account[] = [];
       const feedResults = await Promise.allSettled(accounts.map(async (acct) => {
         const entry = clientEntries.get(acct.id);
         if (!entry) throw new Error(`Unable to access the connected account ${acct.handle}. Reconnect it in Settings.`);
@@ -698,18 +732,14 @@
         if (result.status === 'fulfilled') {
           allPosts.push(...result.value.posts);
           if (result.value.cursor) cursors[result.value.acct.id] = result.value.cursor;
-          if (result.value.degraded) degradedHandles.push(result.value.acct.handle);
+          if (result.value.degraded) degradedAccounts.push(result.value.acct);
         } else {
           swallow('feed.loadAccount', result.reason);
           error = (error ? error + '\n' : '') + String(result.reason);
         }
       }
-      if (degradedHandles.length > 0) {
-        const who = degradedHandles.map(h => '@' + h).join(', ');
-        error = (error ? error + '\n' : '')
-          + `Timeline unavailable for ${who} — showing your posts only. `
-          + 'Your session may have expired; try reconnecting in Settings.';
-      }
+      sessionIssues = degradedAccounts.map(account => ({ account, reason: clientEntries.get(account.id)?.degradedReason ?? 'expired' }));
+      scheduleSessionRetry();
 
       // An empty successful response is authoritative. Only network failures
       // justify replaying an offline snapshot, and only for this account/view.
@@ -1208,10 +1238,23 @@
     </div>
   </div>
 
+  {#if sessionIssues.length}
+    <div role="status" class="mb-3 p-3 space-y-2 rounded-lg border text-sm {sessionIssues.some(issue => issue.reason === 'expired') ? 'bg-red-900/40 border-red-700 text-red-100' : 'bg-yellow-900/30 border-yellow-700 text-yellow-100'}">
+      {#each sessionIssues as issue (issue.account.id)}
+        <div class="flex items-center gap-2">
+          <span class="flex-1 min-w-0">{(issue.reason === 'unavailable' ? i18n.t.feed.sessionRetrying : i18n.t.feed.sessionExpired).replace('{handle}', '@' + issue.account.handle.replace(/^@+/, ''))}</span>
+          <button onclick={() => reconnectAccount(issue.account)} class="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[var(--color-primary)] text-white text-xs font-medium disabled:opacity-60">
+            {#if reconnectingId === issue.account.id}<Loader2 size={12} class="animate-spin" />{/if}{i18n.t.feed.signInAgain}
+          </button>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
   {#if error}
-    <div class="mb-4 p-3 bg-red-900/50 border border-red-700 rounded-lg text-red-200 text-sm">
-      {error}
-      <button onclick={() => error = ''} class="ml-2 underline">dismiss</button>
+    <div role="alert" class="mb-4 p-3 flex items-start gap-2 bg-red-900/50 border border-red-700 rounded-lg text-red-200 text-sm">
+      <span class="flex-1 min-w-0 break-words">{error}</span>
+      <button onclick={() => error = ''} aria-label={i18n.t.common.dismiss} title={i18n.t.common.dismiss} class="flex-shrink-0 p-1 -m-1 text-red-200/80 hover:text-red-100"><X size={16} /></button>
     </div>
   {/if}
 

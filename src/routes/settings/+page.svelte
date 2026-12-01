@@ -576,15 +576,23 @@
     }
   }
 
+  // The row's own spinner and a toast: the page-level error sits at the top of
+  // Settings, out of sight of the account list, so a failure looked like the
+  // button doing nothing.
+  // A sign-in abandoned in the browser keeps waiting for its redirect for up
+  // to five minutes; the button used to stay disabled all that time. A new
+  // tap simply starts a new attempt, and only the newest one reports back.
+  let reconnectingId = $state<number | null>(null);
+  let reconnectAttempt = 0;
   async function reconnectBluesky(account: Account) {
-    if (bskyLoading) return;
-    bskyLoading = true;
-    error = '';
+    const attempt = ++reconnectAttempt;
+    reconnectingId = account.id;
     try {
-      await startBlueskyOAuth(account.handle);
+      await startBlueskyOAuth(account.handle.replace(/^@+/, ''));
     } catch (e) {
-      error = String(e);
-      bskyLoading = false;
+      if (attempt === reconnectAttempt) toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (attempt === reconnectAttempt) reconnectingId = null;
     }
   }
 
@@ -994,8 +1002,8 @@
                   <Star size={14} />
                 </button>
               {/if}
-              <button onclick={() => reconnectBluesky(account)} disabled={bskyLoading} title={i18n.t.settings.reconnectOAuth} aria-label={i18n.t.settings.reconnectOAuth} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-bluesky)] transition-colors disabled:opacity-50">
-                <RefreshCw size={14} />
+              <button onclick={() => reconnectBluesky(account)} title={i18n.t.settings.reconnectOAuth} aria-label={i18n.t.settings.reconnectOAuth} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-bluesky)] transition-colors disabled:opacity-50">
+                <RefreshCw size={14} class={reconnectingId === account.id ? 'animate-spin' : ''} />
               </button>
               <button onclick={() => removeAccount(account.id)} title={i18n.t.settings.removeAccount} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-danger)] transition-colors">
                 <Trash2 size={14} />

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X, Send, Loader2, ImagePlus, PenSquare, Clock, FileText } from '@lucide/svelte';
+  import { X, Send, Loader2, ImagePlus, PenSquare, Clock, FileText, AlertTriangle } from '@lucide/svelte';
   import { onDestroy, untrack } from 'svelte';
   import { i18n } from '$lib/i18n.svelte';
   import { initAllClients } from '$lib/api/client-factory';
@@ -70,8 +70,8 @@
   const deliveryLocked = $derived(!!pendingJob && !isComplete(pendingJob));
   const busy = $derived(posting || preparing);
   const hasContent = $derived(!!text.trim() || mediaFiles.length > 0 || Object.values(overrides).some(value => !!value.trim()) || !!threadsMediaUrl.trim());
-  const replyLabel = $derived(context.replyAuthor ? `@${context.replyAuthor}` : restoredOptions.replyTo?.uri ?? '');
-  const quoteLabel = $derived(context.quoteAuthor ? `@${context.quoteAuthor}` : restoredOptions.quoteUrl ?? restoredOptions.quoteUri ?? '');
+  const replyLabel = $derived(context.replyAuthor ? `@${context.replyAuthor.replace(/^@+/, '')}` : restoredOptions.replyTo?.uri ?? '');
+  const quoteLabel = $derived(context.quoteAuthor ? `@${context.quoteAuthor.replace(/^@+/, '')}` : restoredOptions.quoteUrl ?? restoredOptions.quoteUri ?? '');
 
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let savedWrites: Promise<void> = Promise.resolve();
@@ -168,7 +168,7 @@
       resetForm();
       restoredOptions = requested.options;
       context = requested.display;
-      text = reply ? `@${reply.author.handle} ` : '';
+      text = reply ? `@${reply.author.handle.replace(/^@+/, '')} ` : '';
       const sourceId = (reply ?? quote)?.sourceAccountId;
       if (sourceId !== undefined && accounts.some(account => account.id === sourceId)) selectedAccountIds = [sourceId];
       persistFloating(floatingSnapshot());
@@ -363,7 +363,7 @@
   <!-- Slide-in panel from right -->
   <div
     bind:this={panelEl}
-    class="fixed top-0 right-0 z-[91] h-full w-full max-w-md bg-[var(--color-bg)] border-l border-[var(--color-border)] shadow-2xl flex flex-col floating-compose-panel"
+    class="fixed top-0 right-0 z-[91] w-full max-w-md bg-[var(--color-bg)] border-l border-[var(--color-border)] shadow-2xl flex flex-col floating-compose-panel"
     role="dialog"
     aria-modal="true"
     aria-label={i18n.t.compose.composePost}
@@ -371,7 +371,7 @@
     onkeydown={handleKeydown}
   >
     <!-- Header -->
-    <div class="flex items-center justify-between px-4 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex-shrink-0">
+    <div class="floating-compose-header flex items-center justify-between px-4 py-3 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex-shrink-0">
       <div class="flex items-center gap-2 min-w-0">
         <PenSquare size={16} />
         <span class="text-sm font-semibold truncate">
@@ -525,8 +525,7 @@
       </div>
 
       <!-- Bottom toolbar -->
-      <fieldset disabled={busy || deliveryLocked} class="px-4 py-3 min-w-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex-shrink-0 space-y-3">
-        <p class="text-[10px] text-[var(--color-text-muted)]">{i18n.t.compose.mediaLimitHint.replace('{count}', String(mediaLimit))}</p>
+      <fieldset disabled={busy || deliveryLocked} class="floating-compose-footer px-3 py-2 min-w-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex-shrink-0 space-y-2">
         {#if mediaFiles.length > mediaLimit}<p role="alert" class="text-xs text-red-400">{i18n.t.compose.tooManyMedia.replace('{count}', String(mediaLimit))}</p>{/if}
         {#if showSchedule}
           <div class="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-3 space-y-2" aria-label={i18n.t.drafts.schedule}>
@@ -546,9 +545,10 @@
             </div>
           </div>
         {/if}
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-1.5">
-            <label title={i18n.t.compose.addMedia} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] rounded-md cursor-pointer transition-colors {mediaFiles.length >= mediaLimit ? 'opacity-50 pointer-events-none' : ''}">
+        <!-- One row: labels are tooltips (long-press on touch screens). -->
+        <div class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-0.5 min-w-0">
+            <label title="{i18n.t.compose.addMedia}. {i18n.t.compose.mediaLimitHint.replace('{count}', String(mediaLimit))}" class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] rounded-md cursor-pointer transition-colors {mediaFiles.length >= mediaLimit ? 'opacity-50 pointer-events-none' : ''}">
               <ImagePlus size={16} />
               <input type="file" aria-label={i18n.t.compose.addMedia} accept="image/*,video/mp4,video/webm,video/quicktime" disabled={mediaFiles.length >= mediaLimit} multiple class="sr-only" onchange={addMedia} />
             </label>
@@ -559,13 +559,13 @@
                 requestAnimationFrame(() => { textareaEl?.focus(); const p = pos + emoji.length; textareaEl?.setSelectionRange(p, p); });
               } else { text += emoji; }
             }} />
-            <button onclick={() => showCW = !showCW}
-              class="px-1.5 py-0.5 text-[10px] font-mono border rounded transition-colors {showCW ? 'border-yellow-600 text-yellow-400' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}">
-              {i18n.t.compose.cw}
+            <button onclick={() => showCW = !showCW} aria-pressed={showCW} title={i18n.t.compose.cwPlaceholder} aria-label={i18n.t.compose.cwPlaceholder}
+              class="p-1.5 rounded-md transition-colors {showCW ? 'text-yellow-400' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}">
+              <AlertTriangle size={16} />
             </button>
             {#if hasMasto}
-              <select bind:value={visibility}
-                class="px-1.5 py-0.5 text-[10px] bg-[var(--color-bg)] border border-[var(--color-border)] rounded text-[var(--color-text)] focus:outline-none">
+              <select bind:value={visibility} aria-label={i18n.t.compose.visibilityLabel} title={i18n.t.compose.visibilityLabel}
+                class="min-w-0 max-w-[6.5rem] px-1.5 py-1 text-[11px] bg-[var(--color-bg)] border border-[var(--color-border)] rounded text-[var(--color-text)] focus:outline-none">
                 <option value="public">{i18n.t.compose.public}</option>
                 <option value="unlisted">{i18n.t.compose.unlisted}</option>
                 <option value="private">{i18n.t.compose.followersOnlyVis}</option>
@@ -573,12 +573,12 @@
               </select>
             {/if}
           </div>
-          <div class="flex items-center justify-end flex-wrap gap-2 ml-auto">
-            <button onclick={() => handleSaveDraft()} disabled={!hasContent} class="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-50">
-              <FileText size={12} /> {i18n.t.compose.saveDraft}
+          <div class="flex items-center justify-end gap-0.5 ml-auto flex-shrink-0">
+            <button onclick={() => handleSaveDraft()} disabled={!hasContent} title={i18n.t.compose.saveDraft} aria-label={i18n.t.compose.saveDraft} class="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-50">
+              <FileText size={16} />
             </button>
-            <button onclick={() => showSchedule = !showSchedule} aria-expanded={showSchedule} disabled={!hasContent || !selectedAccountIds.length} class="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-50">
-              <Clock size={12} /> {i18n.t.drafts.schedule}
+            <button onclick={() => showSchedule = !showSchedule} aria-expanded={showSchedule} disabled={!hasContent || !selectedAccountIds.length} title={i18n.t.drafts.schedule} aria-label={i18n.t.drafts.schedule} class="inline-flex items-center p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-50">
+              <Clock size={16} />
             </button>
             <button
               onclick={handlePost}
@@ -606,8 +606,12 @@
     animation: fade-in 0.15s ease-out;
   }
   .floating-compose-panel {
+    /* dvh: the panel ends above the on-screen keyboard instead of under it. */
+    height: 100dvh;
     animation: slide-in-right 0.2s ease-out;
   }
+  .floating-compose-header { padding-top: calc(0.75rem + var(--safe-area-top, 0px)); }
+  .floating-compose-footer { padding-bottom: calc(0.5rem + var(--safe-area-bottom, 0px)); }
   @keyframes slide-in-right {
     from { transform: translateX(100%); }
     to { transform: translateX(0); }

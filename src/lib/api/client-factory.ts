@@ -50,6 +50,12 @@ export interface ClientEntry {
    * later re-init succeeds — see `retryDegradedClients`.
    */
   degraded?: boolean;
+  /**
+   * Why `degraded`: 'expired' needs the person to sign in again; 'unavailable'
+   * was a transient failure (no network yet at app launch, a DPoP nonce retry)
+   * that a later re-init normally clears without any action.
+   */
+  degradedReason?: 'expired' | 'unavailable';
 }
 
 // Module-level cache: avoids re-initializing clients when navigating between pages
@@ -109,6 +115,7 @@ export async function initAllClients(): Promise<{ accounts: Account[]; clients: 
         // OAuth accounts: use the already-resumed session if it matches,
         // otherwise restore this account's session directly by DID.
         let oauthAgent: Agent | undefined;
+        let oauthFailure: 'expired' | 'unavailable' | undefined;
         const savedDid = acct.did ?? creds.did;
         const did = typeof savedDid === 'string' && savedDid.startsWith('did:') ? savedDid : undefined;
         const actor = did ?? acct.handle;
@@ -121,6 +128,9 @@ export async function initAllClients(): Promise<{ accounts: Account[]; clients: 
               oauthAgent = restored.agent;
             } else if (restored.status === 'unavailable') {
               transientOAuthFailure = true;
+              oauthFailure = 'unavailable';
+            } else {
+              oauthFailure = 'expired';
             }
           }
         }
@@ -163,6 +173,7 @@ export async function initAllClients(): Promise<{ accounts: Account[]; clients: 
           handle: acct.handle,
           client: BlueskyClient.readOnly(actor),
           degraded: creds.auth_method === 'oauth',
+          ...(creds.auth_method === 'oauth' ? { degradedReason: oauthFailure ?? 'expired' } : {}),
         };
       } else if (acct.platform === 'threads') {
         return {

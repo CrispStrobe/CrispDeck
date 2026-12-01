@@ -32,6 +32,9 @@
   import { onMount, onDestroy } from 'svelte';
   import { startScheduler } from '$lib/publishing/scheduler';
   onMount(startScheduler);
+  import { installLongPressHints } from '$lib/long-press-hint';
+  // Touch screens show no `title` tooltips: icon buttons explain themselves on a long press.
+  onMount(() => installLongPressHints());
   let wallabagReady = $state(false);
   onMount(() => {
     let active = true;

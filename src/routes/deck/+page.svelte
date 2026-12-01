@@ -21,7 +21,7 @@
   import { base } from '$app/paths';
   import { onMount, onDestroy, tick } from 'svelte';
   import { initAllClients, invalidateClientCache, type ClientEntry } from '$lib/api/client-factory';
-  import { Columns3, Plus, Loader2, Pencil } from '@lucide/svelte';
+  import { Columns3, Plus, Loader2, Pencil, LayoutTemplate, FolderCog } from '@lucide/svelte';
   import { i18n } from '$lib/i18n.svelte';
   import { deckColumnCount } from '$lib/deck-navigation-copy';
   let columnCopy = $state<typeof import('$lib/deck-column-labels')>();
@@ -1076,21 +1076,23 @@
     <div class="p-4 border-b border-[var(--color-border)] overflow-y-auto max-h-[70vh]"><StarterWorkspaces connected={accounts.length > 0} onapply={applyStarter} /></div>
   {/if}
   {/if}
-  <!-- Deck header -->
-  <div class="flex flex-wrap gap-2 items-center justify-between px-4 py-2 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex-shrink-0">
-    <div class="flex flex-wrap items-center gap-3">
-      <div class="flex items-center gap-2">
-        <Columns3 size={20} />
-        <h1 class="text-lg font-bold">{i18n.t.nav.deck}</h1>
-        <span class="text-xs text-[var(--color-text-muted)]"><span class="sm:hidden">{i18n.t.deck.col.replace('{count}', String(columns.length))}</span><span class="hidden sm:inline">{deckColumnCount(i18n.lang, columns.length)}</span></span>
+  <!-- Deck header: one row at every width. On a phone the buttons are icons
+       whose labels are tooltips (long-press on touch screens). -->
+  <div class="deck-header flex flex-nowrap gap-1 items-center justify-between px-3 py-1.5 bg-[var(--color-surface)] border-b border-[var(--color-border)] flex-shrink-0 min-w-0">
+    <div class="flex items-center gap-1 min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0 mr-1">
+        <Columns3 size={18} class="flex-shrink-0" />
+        <h1 class="text-base font-bold">{i18n.t.nav.deck}</h1>
+        <span class="text-xs text-[var(--color-text-muted)] whitespace-nowrap"><span class="sm:hidden">{i18n.t.deck.col.replace('{count}', String(columns.length))}</span><span class="hidden sm:inline">{deckColumnCount(i18n.lang, columns.length)}</span></span>
       </div>
-      <button disabled={!deckReady} onclick={() => showStarters = !showStarters} class="px-2 py-1 text-xs border border-[var(--color-border)] rounded-lg disabled:opacity-50">{i18n.t.workflow.starterWorkspaces}</button>
+      <button disabled={!deckReady} onclick={() => showStarters = !showStarters} aria-pressed={showStarters} title={i18n.t.workflow.starterWorkspaces} aria-label={i18n.t.workflow.starterWorkspaces} class="deck-tool"><LayoutTemplate size={16} /><span class="hidden lg:inline">{i18n.t.workflow.starterWorkspaces}</span></button>
       <!-- Saved layouts -->
       {#if savedLayoutNames.length > 0}
         <select
           disabled={!deckReady}
+          aria-label={i18n.t.deck.loadLayoutPlaceholder}
           onchange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) { try { loadLayoutByName(v); } catch (error) { swallow('deck.switchWorkspace', error); toast.error(i18n.t.deck.workspaceSaveFailed); } } }}
-          class="px-2 py-1 text-[10px] bg-[var(--color-bg)] border border-[var(--color-border)] rounded text-[var(--color-text)]"
+          class="min-w-0 max-w-[7rem] sm:max-w-none px-2 py-1 text-[11px] bg-[var(--color-bg)] border border-[var(--color-border)] rounded text-[var(--color-text)]"
         >
           <option value="">{i18n.t.deck.loadLayoutPlaceholder}</option>
           {#each savedLayoutNames as name}
@@ -1098,16 +1100,18 @@
           {/each}
         </select>
       {/if}
-      <button disabled={!deckReady} onclick={() => showWorkspaces = true} class="px-2 py-1 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text)] border border-[var(--color-border)] rounded disabled:opacity-50">{i18n.t.deck.manageWorkspaces}</button>
-      <button onclick={() => openCompose()} class="flex items-center gap-1 px-2 py-1 text-xs border border-[var(--color-border)] rounded"><Pencil size={12} />{i18n.t.nav.compose}</button>
+      <button disabled={!deckReady} onclick={() => showWorkspaces = true} title={i18n.t.deck.manageWorkspaces} aria-label={i18n.t.deck.manageWorkspaces} class="deck-tool"><FolderCog size={16} /><span class="hidden lg:inline">{i18n.t.deck.manageWorkspaces}</span></button>
+      <button onclick={() => openCompose()} title={i18n.t.nav.compose} aria-label={i18n.t.nav.compose} class="deck-tool"><Pencil size={16} /><span class="hidden lg:inline">{i18n.t.nav.compose}</span></button>
     </div>
     <div class="relative" bind:this={addMenuContainer}>
       <button
         disabled={!deckReady || !columnCopy}
         onclick={() => showAddMenu = !showAddMenu}
-        class="flex items-center gap-1 px-3 py-1.5 text-xs bg-[var(--color-primary)] text-white rounded-md disabled:opacity-50"
+        title={i18n.t.deck.addColumn}
+        aria-label={i18n.t.deck.addColumn}
+        class="flex items-center gap-1 px-2.5 py-1.5 text-xs bg-[var(--color-primary)] text-white rounded-md disabled:opacity-50"
       >
-        <Plus size={12} /> {i18n.t.deck.addColumn}
+        <Plus size={14} /><span class="hidden sm:inline">{i18n.t.deck.addColumn}</span>
       </button>
       {#if showAddMenu}
         <div class="absolute right-0 top-full mt-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg shadow-xl z-50 py-1 min-w-[160px]">
@@ -1245,3 +1249,10 @@
 
 {#if editingColumn}<ColumnSettings column={editingColumn} {accounts} clients={clientEntries} onsave={saveColumnSettings} onclose={() => editingColumn = null} />{/if}
 {#if showWorkspaces && deckReady}<WorkspaceManager {columns} {accounts} onload={loadLayoutByName} onchange={refreshLayoutList} onclose={() => showWorkspaces = false} />{/if}
+
+<style>
+  .deck-tool { display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; flex-shrink: 0; height: 2.25rem; min-width: 2.25rem; padding: 0 0.4rem; font-size: 0.75rem; color: var(--color-text-muted); border: 1px solid var(--color-border); border-radius: 0.375rem; }
+  .deck-tool:hover { color: var(--color-text); }
+  .deck-tool:disabled { opacity: 0.5; }
+  .deck-tool[aria-pressed="true"] { color: var(--color-primary-text); border-color: var(--color-primary); }
+</style>

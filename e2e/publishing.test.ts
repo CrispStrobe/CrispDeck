@@ -123,7 +123,7 @@ test('autosave restores image bytes, alt text, destination text and visibility a
   await page.locator('textarea').first().fill('Draft with a photo');
   await page.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j0KsAAAAASUVORK5CYII=', 'base64') });
   await page.getByPlaceholder(/Describe this image/).fill('A tiny test image');
-  await page.getByText('Advanced options', { exact: true }).click();
+  await page.getByRole('button', { name: 'Advanced options', exact: true }).click();
   await page.locator('select').filter({ has: page.locator('option[value=private]') }).selectOption('private');
   await page.getByText('Destination text', { exact: true }).click();
   await page.getByLabel('Destination text · @writer1@1.social.test').fill('Custom destination text');
@@ -137,10 +137,11 @@ test('autosave restores image bytes, alt text, destination text and visibility a
   await expect(page.locator('textarea').first()).toHaveValue('Draft with a photo');
   await expect(page.getByPlaceholder(/Describe this image/)).toHaveValue('A tiny test image');
   await expect(page.locator('img[alt="A tiny test image"]').first()).toBeVisible();
-  await page.getByText('Advanced options', { exact: true }).click();
+  await page.getByRole('button', { name: 'Advanced options', exact: true }).click();
   await expect(page.locator('select').filter({ has: page.locator('option[value=private]') })).toHaveValue('private');
   await page.getByText('Destination text', { exact: true }).click();
   await expect(page.getByLabel('Destination text · @writer1@1.social.test')).toHaveValue('Custom destination text');
+  await page.getByRole('button', { name: 'Draft and schedule', exact: true }).click();
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click();
   await expect(page.getByText('Draft saved with media and destination settings.', { exact: true })).toBeVisible();
   await page.locator('main a[href="/drafts"]').click();
@@ -154,7 +155,7 @@ test('a scheduled draft publishes from another route and never repeats after a p
   const attempts = await fakeNetworks(page, sent => sent.account === '2' && !rejected && (rejected = true));
   await connectTestAccounts(page);
   await page.locator('textarea').first().fill('Scheduled across routes');
-  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await page.getByRole('button', { name: 'Draft and schedule', exact: true }).click();
   await expect(page.getByText(/Keep CrispDeck open/)).toBeVisible();
   const future = await page.evaluate(() => {
     const d = new Date(Date.now() + 3_600_000);
@@ -202,6 +203,7 @@ test('overdue drafts wait offline and resume on reconnect', async ({ page, conte
   const attempts = await fakeNetworks(page);
   await connectTestAccounts(page, 1);
   await page.locator('textarea').first().fill('Resume after offline');
+  await page.getByRole('button', { name: 'Draft and schedule', exact: true }).click();
   await page.getByRole('button', { name: 'Save Draft', exact: true }).click();
   await expect(page.getByText('Draft saved with media and destination settings.', { exact: true })).toBeVisible();
   await context.setOffline(true);

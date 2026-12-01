@@ -1655,16 +1655,24 @@
   /* Half-screen previews work in portrait. In short landscape viewports keep
      room for the author and an actual media preview instead of clipping the
      whole post down to a single line. Expanded posts still have no cap. */
-  .feed-preview { max-height: max(8rem, calc(50svh - 9rem)); overflow: clip; --preview-media-limit: max(4.5rem, calc(50svh - 10.5rem)); }
+  /* A preview shows a whole ordinary post: Bluesky's 300 characters, one
+     image or link card. Media shrinks to fit instead of being cut off by the
+     cap; only unusually long posts (long Mastodon toots, threads of quotes)
+     still collapse behind "More". */
+  .feed-preview { max-height: max(14rem, calc(80svh - 10rem)); overflow: clip; --preview-media-limit: min(16rem, 30svh); }
   .preview-toggle { display: block; min-height: 44px; padding-inline: 0.25rem; color: var(--color-primary-text); font-size: 0.75rem; text-align: start; }
   .preview-toggle-short { display: none; }
   .post-layout-container { container-type: inline-size; }
-  .feed-preview .media-preview-image, .feed-preview .link-preview-image { max-height: min(18rem, 22svh, var(--preview-media-limit)); }
+  .feed-preview .media-preview-image { max-height: var(--preview-media-limit); }
   .feed-preview .media-tile { height: min(22svh, 13rem); }
-  /* Keep the title visible before spending the limited preview height on media. */
-  .feed-preview .link-preview-card { display: flex; flex-direction: column; }
-  .feed-preview .link-preview-copy { order: -1; }
-  .feed-preview .link-preview-image { max-height: max(0px, min(14rem, calc(50svh - 16rem))); }
+  /* In a preview a link card is one compact row, thumbnail beside the title,
+     as in the Bluesky and Graysky timelines' compact cards: the whole card
+     stays visible and the thumbnail is shown rather than cut off. */
+  .feed-preview .link-preview-card { display: flex; flex-direction: row; align-items: stretch; }
+  .feed-preview .link-preview-card .link-preview-media { flex: 0 0 auto; width: 5.5rem; min-height: 5.5rem; align-self: stretch; }
+  .feed-preview .link-preview-card .link-preview-image { width: 100%; height: 100%; max-height: 7rem; object-fit: cover; }
+  .feed-preview .link-preview-card .link-preview-copy { flex: 1 1 auto; min-width: 0; padding: 0.5rem 0.75rem; }
+  .feed-preview .link-preview-card .link-preview-copy > p:nth-child(2) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   @container (min-width: 42rem) {
     :global(html[data-side-media='true']) .post-layout.can-side {
       display: grid;

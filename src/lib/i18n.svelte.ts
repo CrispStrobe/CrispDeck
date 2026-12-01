@@ -218,7 +218,7 @@ export const translations = {
       cwPlaceholder: 'Content warning...',
       tpl: 'Tpl',
       saveTemplate: '+ Save current as template',
-      noTemplates: 'No templates saved',
+      visibilityLabel: 'Visibility', sendOptions: 'Draft and schedule', templatesLabel: 'Templates', dictate: 'Dictate', stopDictation: 'Stop dictation', noTemplates: 'No templates saved',
       preview: 'Preview',
       altTextPlaceholder: 'Describe this image for accessibility...',
       // Posting time
@@ -691,7 +691,7 @@ export const translations = {
       noLicenses: 'No licenses.json found. Run node scripts/generate-licenses.js to generate.',
       generated: 'Generated',
     },
-    feed: { feedViews: "Views", pinnedFeedGroup: "Pinned feeds", discoverGroup: "Discover", filterPlatform: "Platform", refreshNewPosts: "{count} new posts — refresh", threadsInfoLabel: "Threads feed information", threadsTimelineLimited: "Meta’s official API does not provide your Threads home timeline. CrispDeck can also show mentions and posts from configured profiles or keywords, subject to Meta’s permissions.", openThreads: "Open Threads",
+    feed: { sessionExpired: "Your Bluesky sign-in for {handle} has ended, so only your own posts are shown.", sessionRetrying: "Couldn't reach Bluesky for {handle} yet. Retrying…", signInAgain: "Sign in again", feedViews: "Views", pinnedFeedGroup: "Pinned feeds", discoverGroup: "Discover", filterPlatform: "Platform", refreshNewPosts: "{count} new posts — refresh", threadsInfoLabel: "Threads feed information", threadsTimelineLimited: "Meta’s official API does not provide your Threads home timeline. CrispDeck can also show mentions and posts from configured profiles or keywords, subject to Meta’s permissions.", openThreads: "Open Threads",
       offlineCached: 'Offline — showing cached data from {time}',
       reconnected: 'Back online — refreshing', savedFeedsFailed: 'Could not load your saved feeds', pinFailed: 'Could not change your pinned feeds',
       filterBsky: 'Bsky',
