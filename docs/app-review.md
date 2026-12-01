@@ -35,10 +35,11 @@ e-mail 2FA; keep it that way, or the reviewer gets stuck on a code.
 Meta redirects Threads sign-in only to an https page, which the iPhone/iPad
 app cannot receive yet, so `threadsSignInAvailable()` hides Threads sign-in
 there (first screen, Settings, dashboard, About). Meta's API is also narrow:
-no home timeline, no following list; profile and keyword lookups need Meta's
-approval. So the shared listing copy in `metadata.json` names no Threads, and
-only `app.platforms.MAC_OS.description` adds one section that states those
-limits (Guideline 2.3.1). The iOS review notes live in
+no home timeline, no following list. So the shared listing copy in
+`metadata.json` names no Threads, and only `app.platforms.MAC_OS.description`
+adds one section that states those limits (Guideline 2.3.1). It promises
+nothing that depends on Meta's approval (mentions, public-profile and keyword
+sources): those may not work for every user. The iOS review notes live in
 `review.platformNotes.IOS`. The subtitle is shared by all platforms (it is
 on the app-level `appInfo`), so it names no Threads.
 
