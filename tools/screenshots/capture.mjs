@@ -63,12 +63,16 @@ const DEVICES = process.env.SHOT_PROFILE === 'google-play' ? [
   },
 ];
 
-/** Longer than Bluesky's 300 characters, so the composer shows the split. */
-const DRAFT = `Three networks, one composer. This is long enough that Bluesky cannot take \
-it in one post, so it is split into a numbered thread there, posted whole on \
-Mastodon, and crossposted to Threads — and the mention below is resolved to the \
-right handle on each network before any of that happens. No counting characters, \
-no switching apps, no posting the same thing three times by hand.`;
+/**
+ * Longer than Bluesky's 300 characters, so the composer shows the split. It
+ * names no Threads: these screenshots also serve the iOS listing, and the iOS
+ * app has no Threads sign-in.
+ */
+const DRAFT = `Two networks, one composer. This is long enough that Bluesky cannot take \
+it in one post, so it is split into a numbered thread there and posted whole on \
+Mastodon — and the mention below is resolved to the right handle on each network \
+before any of that happens. No counting characters, no switching apps, no posting \
+the same thing twice by hand.`;
 
 /**
  * Several pages are deliberately empty until you do something — an empty
