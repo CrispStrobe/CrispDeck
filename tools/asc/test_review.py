@@ -25,6 +25,18 @@ class ReviewDetailTests(unittest.TestCase):
         self.assertNotIn("${", json.dumps(attrs))
         self.assertLessEqual(len(attrs["notes"]), 4000)  # App Store Connect limit
 
+    def test_ios_notes_and_listing_do_not_offer_threads(self):
+        # The iOS app has no Threads sign-in; its notes and copy must not promise it.
+        ios = review.attributes(META["review"], ENV, "IOS")
+        mac = review.attributes(META["review"], ENV, "MAC_OS")
+        self.assertIn("review@example.org", ios["notes"])
+        self.assertIn("does not offer Threads", ios["notes"])
+        self.assertNotIn("2.4.5", ios["notes"])
+        self.assertIn("2.4.5", mac["notes"])
+        copy = {**META["app"], **META["app"]["platforms"]["IOS"]}
+        for key in ("subtitle", "description", "keywords", "promotionalText", "whatsNew"):
+            self.assertNotIn("threads", copy[key].replace("into a properly numbered thread", "").lower(), key)
+
     def test_missing_secret_fails_closed(self):
         env = {k: v for k, v in ENV.items() if k != "ASC_DEMO_MASTODON_PASSWORD"}
         with self.assertRaises(review.MissingSecret):

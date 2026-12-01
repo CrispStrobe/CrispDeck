@@ -30,6 +30,16 @@ Both accounts' e-mail addresses are sub-addresses of the maintainer's
 mailbox, so verification codes can be read there. The Bluesky account has no
 e-mail 2FA; keep it that way, or the reviewer gets stuck on a code.
 
+## Threads is not offered on iOS
+
+Meta redirects Threads sign-in only to an https page, which the iPhone/iPad
+app cannot receive yet, so `threadsSignInAvailable()` hides Threads sign-in
+there (first screen, Settings, dashboard, About). The iOS listing must not
+advertise Threads either (Guideline 2.3.1): `metadata.json` holds the iOS copy
+under `app.platforms.IOS` and the iOS review notes under
+`review.platformNotes.IOS`. The subtitle is shared by all platforms (it lives
+on the app-level `appInfo`), so it names no Threads.
+
 ## Pushing the review details
 
 ```sh

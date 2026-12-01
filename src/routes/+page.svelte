@@ -11,6 +11,7 @@
   import { Rss, PenSquare, Users, ScanSearch, Columns3, Bell, Search, TrendingUp, BarChart3, Bookmark, MessageSquare, Keyboard } from '@lucide/svelte';
   import { i18n } from '$lib/i18n.svelte';
   import Onboarding from '$lib/components/Onboarding.svelte';
+  import { threadsSignInAvailable } from '$lib/oauth-window';
   import StarterWorkspaces from '$lib/components/StarterWorkspaces.svelte';
   import type { Account } from '$lib/types';
 
@@ -32,6 +33,7 @@
   const bskyAccounts = $derived(accounts.filter(a => a.platform === 'bluesky'));
   const mastoAccounts = $derived(accounts.filter(a => a.platform === 'mastodon'));
   const threadsAccounts = $derived(accounts.filter(a => a.platform === 'threads'));
+  const showThreads = $derived(threadsAccounts.length > 0 || threadsSignInAvailable());
   let showMoreActions = $state(false);
 
   // Connect failures used to reject into nothing: these handlers are passed
@@ -130,7 +132,7 @@
   {:else}
     <div class="mb-8"><StarterWorkspaces connected={true} /></div>
     <!-- Account summary -->
-    <div class="grid grid-cols-3 gap-4 mb-8">
+    <div class="grid {showThreads ? 'grid-cols-3' : 'grid-cols-2'} gap-4 mb-8">
       <div class="bg-[var(--color-surface)] rounded-lg p-4 border border-[var(--color-border)]">
         <div class="flex items-center gap-2 mb-2">
           <div class="w-3 h-3 rounded-full bg-[var(--color-bluesky)]"></div>
@@ -151,6 +153,7 @@
           {i18n.t.dashboard.accountsConnected.replace('{count}', String(mastoAccounts.length))}
         </p>
       </div>
+      {#if showThreads}
       <div class="bg-[var(--color-surface)] rounded-lg p-4 border border-[var(--color-border)]">
         <div class="flex items-center gap-2 mb-2">
           <div class="w-3 h-3 rounded-full bg-[var(--color-threads,#000)]"></div>
@@ -161,6 +164,7 @@
           {i18n.t.dashboard.accountsConnected.replace('{count}', String(threadsAccounts.length))}
         </p>
       </div>
+      {/if}
     </div>
 
     <!-- Quick actions — primary -->

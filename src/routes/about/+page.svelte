@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { threadsSignInAvailable } from '$lib/oauth-window';
   import { base } from '$app/paths';
   import { hrefOrHash } from '$lib/safe-url';
   import { fetchJson } from '$lib/http';
@@ -68,7 +69,7 @@
       <div>
         <h2 class="text-lg font-bold">CrispDeck</h2>
         <p class="text-sm text-[var(--color-text-muted)]">
-          v{__VERSION__}{__GIT_HASH__ ? ` · ${__GIT_HASH__}` : ''} · Mastodon + Bluesky + Threads client
+          v{__VERSION__}{__GIT_HASH__ ? ` · ${__GIT_HASH__}` : ''} · Mastodon + Bluesky{threadsSignInAvailable() ? ' + Threads' : ''} client
         </p>
       </div>
     </div>

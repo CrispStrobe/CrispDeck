@@ -5,6 +5,7 @@
   import { getHomeMode, setHomeMode } from '$lib/settings';
   let homeMode = $state(getHomeMode() === 'deck' ? 'deck' : 'feed');
   import { OAUTH_UNAVAILABLE_IN_APP } from '$lib/api/bluesky-oauth';
+  import { threadsSignInAvailable } from '$lib/oauth-window';
 
   // OAuth cannot complete inside the Tauri webview, so don't lead with it there.
   // The app signs in through the its own window or the system browser.
@@ -25,6 +26,7 @@
   let { onconnectbluesky, onconnectblueskypassword, onconnectmastodon, onconnectthreads, error = '' }: Props = $props();
 
   type Network = 'bluesky' | 'mastodon' | 'threads' | null;
+  const threadsSignIn = threadsSignInAvailable();
   let selected: Network = $state(null);
 
   /**
@@ -121,6 +123,7 @@
           </div>
         </button>
 
+        {#if threadsSignIn}
         <button
           onclick={() => selected = 'threads'}
           class="w-full flex items-center gap-4 bg-[var(--color-surface)] hover:bg-[var(--color-surface-hover)] rounded-xl p-5 border border-[var(--color-border)] transition-colors text-left"
@@ -131,6 +134,7 @@
             <div class="text-sm text-[var(--color-text-muted)]">{i18n.t.onboarding.threadsDesc}</div>
           </div>
         </button>
+        {/if}
       </div>
 
     {:else}

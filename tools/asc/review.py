@@ -43,9 +43,21 @@ def read_env_file(path: str | os.PathLike | None) -> dict[str, str]:
     return values
 
 
+def _strings(value) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, Mapping):
+        return [s for item in value.values() for s in _strings(item)]
+    return []
+
+
 def placeholders(review: Mapping) -> set[str]:
-    return {name for value in review.values() if isinstance(value, str)
-            for name in PLACEHOLDER.findall(value)}
+    return {name for value in _strings(review) for name in PLACEHOLDER.findall(value)}
+
+
+def notes(review: Mapping, platform: str | None = None) -> str:
+    """The review notes, or that platform's replacement from "platformNotes"."""
+    return review.get("platformNotes", {}).get(platform or "", review["notes"])
 
 
 def expand(text: str, env: Mapping[str, str]) -> str:
@@ -57,7 +69,7 @@ def expand(text: str, env: Mapping[str, str]) -> str:
     return PLACEHOLDER.sub(sub, text)
 
 
-def attributes(review: Mapping, env: Mapping[str, str]) -> dict:
+def attributes(review: Mapping, env: Mapping[str, str], platform: str | None = None) -> dict:
     """The appStoreReviewDetails / betaAppReviewDetails attribute set."""
     attrs = {
         "contactFirstName": review["firstName"],
@@ -66,7 +78,7 @@ def attributes(review: Mapping, env: Mapping[str, str]) -> dict:
         # Omitting the phone returns 409 and rejects every other field.
         "contactPhone": review["phone"],
         "demoAccountRequired": review["demoAccountRequired"],
-        "notes": expand(review["notes"], env),
+        "notes": expand(notes(review, platform), env),
     }
     if review["demoAccountRequired"]:
         for key in ("demoAccountName", "demoAccountPassword"):

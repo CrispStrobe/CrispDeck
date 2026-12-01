@@ -382,6 +382,7 @@ export default {
       noBluesky: 'Keine Bluesky-Konten verbunden.',
       noMastodon: 'Keine Mastodon-Konten verbunden.',
       noThreads: 'Keine Threads-Konten verbunden.',
+      threadsMobileUnavailable: 'Die Threads-Anmeldung ist in der App für iPhone, iPad und Android noch nicht verfügbar. Verbinde Threads in CrispDeck für Mac, Windows, Linux oder im Web.',
       threadsHint: 'Threads verwendet Meta OAuth. Sie benötigen eine Meta-Entwickler-App mit aktivierter Threads-API.',
       instance: 'Instanz',
       instancePlaceholder: 'mastodon.social',

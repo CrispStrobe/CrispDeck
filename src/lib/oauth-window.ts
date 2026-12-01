@@ -38,6 +38,16 @@ export function isMobile(): boolean {
     (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 }
 
+/**
+ * Meta redirects Threads sign-in only to an https page, which the iOS and
+ * Android apps cannot receive yet; desktop and web can. Hide Threads sign-in
+ * there rather than offer a button that fails.
+ */
+export function threadsSignInAvailable(): boolean {
+  const native = typeof window !== 'undefined' && !!(window as any).__TAURI_INTERNALS__;
+  return !(native && isMobile());
+}
+
 export function getOAuthWindowMode(): OAuthWindowMode {
   if (isMobile()) return 'browser';
   return readString(MODE_KEY) === 'browser' ? 'browser' : 'window';
