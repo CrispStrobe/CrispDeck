@@ -33,9 +33,14 @@ class ReviewDetailTests(unittest.TestCase):
         self.assertIn("does not offer Threads", ios["notes"])
         self.assertNotIn("2.4.5", ios["notes"])
         self.assertIn("2.4.5", mac["notes"])
-        copy = {**META["app"], **META["app"]["platforms"]["IOS"]}
+        copy = {**META["app"], **META["app"]["platforms"].get("IOS", {})}
         for key in ("subtitle", "description", "keywords", "promotionalText", "whatsNew"):
             self.assertNotIn("threads", copy[key].replace("into a properly numbered thread", "").lower(), key)
+
+    def test_mac_listing_states_threads_limits(self):
+        mac = META["app"]["platforms"]["MAC_OS"]["description"]
+        self.assertIn("no home timeline", mac)
+        self.assertLessEqual(len(mac), 4000)  # App Store Connect limit
 
     def test_missing_secret_fails_closed(self):
         env = {k: v for k, v in ENV.items() if k != "ASC_DEMO_MASTODON_PASSWORD"}
