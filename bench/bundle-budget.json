@@ -32,9 +32,14 @@
     "Ceiling on one route's download over the entry, in bytes. The heaviest",
     "route measured 71 KB when this was set; the headroom is for ordinary",
     "growth, not for a dependency returning to the critical path, which the",
-    "list above catches on its own."
+    "list above catches on its own.",
+    "Raised to 130 KB when the post scheduler and its database layer moved",
+    "out of the entry (loaded after mount): /deck uses that layer anyway, so",
+    "its share moved from the entry to /deck -- 93.1 + <120 KB became",
+    "85.7 + 127.6 KB. Same download for /deck, less before the first paint",
+    "everywhere. The entry ceiling came down in the same change."
   ],
-  "maxRouteGzip": 122880,
+  "maxRouteGzip": 133120,
 
   "//maxEntryGzip": [
     "Ceiling on the entry every visitor pays before anything renders.",
@@ -42,7 +47,9 @@
     "translations. The reader API, watcher, and sanitizer remain lazy; allow",
     "one additional KB for the localized shell and route-manifest overhead.",
     "@tauri-apps/api 2.12 (Tauri 2.12 is required for iOS 27 to launch the",
-    "app) brought the entry to 91.1 KB; one more KB of headroom on top."
+    "app) brought the entry to 91.1 KB; one more KB of headroom on top.",
+    "Lowered to 88 KB when the scheduler and long-press hints moved to",
+    "after-mount imports, which brought the entry to 85.7 KB."
   ],
-  "maxEntryGzip": 94208
+  "maxEntryGzip": 90112
 }
