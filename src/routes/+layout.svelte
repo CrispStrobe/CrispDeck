@@ -30,11 +30,33 @@
   let { children } = $props();
 
   import { onMount, onDestroy } from 'svelte';
-  import { startScheduler } from '$lib/publishing/scheduler';
-  onMount(startScheduler);
-  import { installLongPressHints } from '$lib/long-press-hint';
+  // The scheduler and its database layer load after mount: neither is needed
+  // for the first paint, and the entry bundle has a size budget.
+  onMount(() => {
+    let stop: (() => void) | undefined;
+    let disposed = false;
+    void import('$lib/publishing/scheduler').then(({ startScheduler }) => {
+      if (!disposed) stop = startScheduler();
+    });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  });
   // Touch screens show no `title` tooltips: icon buttons explain themselves on a long press.
-  onMount(() => installLongPressHints());
+  // Loaded after mount: touch hints are not needed for the first paint, and
+  // the entry bundle has a size budget (bench/bundle-budget.json).
+  onMount(() => {
+    let uninstall: (() => void) | undefined;
+    let disposed = false;
+    void import('$lib/long-press-hint').then(({ installLongPressHints }) => {
+      if (!disposed) uninstall = installLongPressHints();
+    });
+    return () => {
+      disposed = true;
+      uninstall?.();
+    };
+  });
   let wallabagReady = $state(false);
   onMount(() => {
     let active = true;
