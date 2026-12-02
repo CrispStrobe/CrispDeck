@@ -1659,7 +1659,7 @@
      image or link card. Media shrinks to fit instead of being cut off by the
      cap; only unusually long posts (long Mastodon toots, threads of quotes)
      still collapse behind "More". */
-  .feed-preview { max-height: max(14rem, calc(80svh - 10rem)); overflow: clip; --preview-media-limit: min(16rem, 30svh); }
+  .feed-preview { max-height: max(8rem, calc(50svh - 9rem)); overflow: clip; --preview-media-limit: min(16rem, 26svh, max(4.5rem, calc(50svh - 10.5rem))); }
   .preview-toggle { display: block; min-height: 44px; padding-inline: 0.25rem; color: var(--color-primary-text); font-size: 0.75rem; text-align: start; }
   .preview-toggle-short { display: none; }
   .post-layout-container { container-type: inline-size; }
