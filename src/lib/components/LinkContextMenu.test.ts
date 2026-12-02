@@ -67,7 +67,7 @@ describe('native link context menu', () => {
     localStorage.setItem('crispdeck-wallabag-url', server);
     await render(); rightClick();
     (await menuButton('Set up Wallabag')).click();
-    await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledWith('/CrispDeck/settings?tab=appearance#wallabag-url'));
+    await vi.waitFor(() => expect(mocks.goto).toHaveBeenCalledWith('/CrispDeck/settings?tab=account#wallabag-url'));
     expect(mocks.save).not.toHaveBeenCalled();
     expect(mocks.toast.success).not.toHaveBeenCalled();
   });

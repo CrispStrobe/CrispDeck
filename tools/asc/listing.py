@@ -59,13 +59,15 @@ def main() -> int:
                              "(e.g. ~/code/.env); the process environment wins")
     args = parser.parse_args()
     dry_run = args.dry_run
-    review_attrs = None
+    review_env: dict[str, str] = {}
     if not args.skip_review_details:
         # Resolve before touching anything, so a missing secret stops the run
         # instead of leaving a half-updated listing behind.
+        review_env = review_details.environment(args.env_file)
         try:
-            review_attrs = review_details.attributes(
-                META["review"], review_details.environment(args.env_file))
+            for platform in (None, *(p for p in META["review"].get("platformNotes", {})
+                                     if not p.startswith("_"))):
+                review_details.attributes(META["review"], review_env, platform)
         except review_details.MissingSecret as missing:
             raise SystemExit(f"review details need {missing}; set it in the "
                              "environment or pass --env-file")
@@ -119,6 +121,9 @@ def main() -> int:
         locs = {loc["attributes"]["locale"]: loc for loc in client.paged(
             f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations?limit=50")}
         for locale, copy in LOCALES.items():
+            # Platform overrides apply to the primary locale's copy only.
+            if locale == META["primaryLocale"]:
+                copy = {**copy, **copy.get("platforms", {}).get(platform, {})}
             attributes = {
                 "description": copy["description"], "keywords": copy["keywords"],
                 "supportUrl": app["supportUrl"], "marketingUrl": app["marketingUrl"],
@@ -149,7 +154,7 @@ def main() -> int:
             print(f"{platform} review details: skipped (--skip-review-details)")
             continue
 
-        attributes = review_attrs
+        attributes = review_details.attributes(META["review"], review_env, platform)
         status, review = client.call(
             "GET", f"/v1/appStoreVersions/{version['id']}/appStoreReviewDetail")
         if status == 200 and review.get("data"):

@@ -198,7 +198,8 @@ describe('floating composer drafts and scheduling', () => {
     const files = Array.from({ length: 10 }, (_, index) => new File([`photo ${index}`], `${index}.png`, { type: 'image/png' }));
     attachFiles(target, files);
     expect(target.querySelectorAll('input[placeholder*="Describe this image"]')).toHaveLength(10);
-    expect(target.textContent).toContain('Up to 10 attachments');
+    // The limit is the media button's tooltip rather than a row of text.
+    expect(target.querySelector('label[title*="Up to 10 attachments"]')).not.toBeNull();
     click(target, 'Save Draft');
     await vi.waitFor(() => expect(mocks.persistDraft).toHaveBeenCalledTimes(1));
     const value = mocks.persistDraft.mock.calls[0][0] as ComposerSnapshot;

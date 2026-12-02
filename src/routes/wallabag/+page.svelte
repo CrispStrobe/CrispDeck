@@ -383,7 +383,7 @@
       <h1 class="text-xl font-semibold">{i18n.t.wallabagReader.unavailableTitle}</h1>
       <p class="max-w-md">{i18n.t.wallabagReader.unavailableHint}</p>
       <div class="flex flex-wrap justify-center gap-2">
-        <a class="reader-button primary" href="{base}/settings?tab=appearance#wallabag-settings">{i18n.t.wallabagReader.openSettings}</a>
+        <a class="reader-button primary" href="{base}/settings?tab=account#wallabag-settings">{i18n.t.wallabagReader.openSettings}</a>
         <button class="reader-button" onclick={() => refreshWallabagAvailability()}>{i18n.t.wallabagReader.retry}</button>
       </div>
     </div>

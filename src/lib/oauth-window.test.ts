@@ -25,6 +25,7 @@ import {
   getOAuthWindowMode,
   setOAuthWindowMode,
   queryOf,
+  threadsSignInAvailable,
   BLUESKY_APP_REDIRECT,
   MASTODON_APP_REDIRECT,
 } from './oauth-window';
@@ -76,6 +77,30 @@ describe('getOAuthWindowMode', () => {
     const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)');
     expect(getOAuthWindowMode()).toBe('browser');
     ua.mockRestore();
+  });
+});
+
+describe('threadsSignInAvailable', () => {
+  afterEach(() => { delete (window as any).__TAURI_INTERNALS__; vi.restoreAllMocks(); });
+
+  it('is offered on the web, also on an iPad', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPad)');
+    expect(threadsSignInAvailable()).toBe(true);
+  });
+
+  it('is offered in the desktop app', () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    expect(threadsSignInAvailable()).toBe(true);
+  });
+
+  it('is hidden in the iPhone/iPad app, including an iPad that reports itself as a Mac', () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone)');
+    expect(threadsSignInAvailable()).toBe(false);
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh)');
+    Object.defineProperty(navigator, 'maxTouchPoints', { value: 5, configurable: true });
+    try { expect(threadsSignInAvailable()).toBe(false); }
+    finally { delete (navigator as any).maxTouchPoints; }
   });
 });
 

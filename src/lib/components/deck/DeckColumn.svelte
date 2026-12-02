@@ -3,7 +3,7 @@
   import { saveReadPosition, getReadPosition, flushReadPositions } from '$lib/read-position';
   import { onMount, onDestroy, tick, untrack, type Snippet } from 'svelte';
   import { base } from '$app/paths';
-  import { X, RefreshCw, Loader2, GripVertical, Heart, Repeat, UserPlus, MessageCircle, AtSign, Bell, BellOff, BellRing, Quote, ChevronDown, ChevronUp, Radio, Lock, Unlock, Pin, PinOff, Trash2, Minimize2, Maximize2, Palette, Columns3, Settings2, Pause, Play, Copy, ArrowLeft, ArrowRight, MoreHorizontal } from '@lucide/svelte';
+  import { X, RefreshCw, Loader2, GripVertical, Heart, Repeat, UserPlus, MessageCircle, AtSign, Bell, BellOff, BellRing, Quote, ChevronDown, ChevronUp, Radio, Lock, Unlock, Pin, PinOff, Trash2, Minimize2, Maximize2, Palette, Columns3, Settings2, Pause, Play, Copy, ArrowLeft, ArrowRight, MoreHorizontal, Search } from '@lucide/svelte';
   import type { ColumnNotifyMode } from '$lib/deck-layouts';
   import { COLUMN_WIDTH_PRESETS, type ColumnWidthPreset } from '$lib/deck-layouts';
   import Post from '$lib/components/Post.svelte';
@@ -277,6 +277,7 @@
   }
 
   let filterText = $state(untrack(() => filters.searchTerm ?? ''));
+  let filterOpen = $state(false);
   $effect(() => { filterText = filters.searchTerm ?? ''; });
   let filterTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -430,6 +431,8 @@
       {/if}
     </div>
     <div class="flex items-center shrink-0">
+      <!-- Phones: the in-column search row is folded behind this button. -->
+      <button onclick={() => filterOpen = !filterOpen} aria-pressed={filterOpen || !!filterText} aria-label={i18n.t.feed.searchInPosts} title={i18n.t.feed.searchInPosts} class="column-search-toggle p-1 {filterOpen || filterText ? 'text-[var(--color-primary-text)]' : 'text-[var(--color-text-muted)]'}"><Search size={14} /></button>
       <button onclick={onsettings} class="p-1 text-[var(--color-text-muted)]" title={i18n.t.deck.columnSettings} aria-label={i18n.t.deck.columnSettings}><Settings2 size={14} /></button>
       {#if onrefresh}<button onclick={onrefresh} disabled={loading} aria-label={i18n.t.common.refreshColumn} title={i18n.t.common.refreshColumn} class="p-1 text-[var(--color-text-muted)]"><RefreshCw size={14} class={loading ? 'animate-spin' : ''} /></button>{/if}
       <details class="relative">
@@ -566,7 +569,7 @@
     <button onclick={() => { onmarkread?.(); contentEl?.scrollTo({ top: 0, behavior: 'smooth' }); }} class="w-full py-1.5 text-xs bg-[var(--color-primary)]/15 text-[var(--color-primary-text)]">{i18n.t.deck.newPosts.replace('{count}', String(unread))}</button>
   {/if}
   <!-- Inline filter -->
-  <div class="px-2 py-1 border-b border-[var(--color-border)] flex items-center gap-1">
+  <div class="column-filter px-2 py-1 border-b border-[var(--color-border)] flex items-center gap-1" class:filter-open={filterOpen || !!filterText}>
     {#if accounts.length}<button onclick={onsettings} class="flex shrink-0" aria-label={i18n.t.deck.columnAccounts} title={accounts.map(account => `@${account.handle.replace(/^@+/, '')}`).join(', ')}>{#each accounts.slice(0, 3) as account}{#if account.avatar_url}<img src={account.avatar_url} alt="" class="w-4 h-4 rounded-full" />{:else}<span aria-hidden="true" class="w-4 h-4 text-[10px] text-[var(--color-text-muted)]">@</span>{/if}{/each}</button>{/if}
     <input
       type="text"
@@ -717,6 +720,11 @@
 {/if}
 
 <style>
+  .column-search-toggle { display: none; }
+  @media (width < 48rem) {
+    .column-search-toggle { display: inline-flex; align-items: center; justify-content: center; }
+    .column-filter:not(.filter-open) { display: none; }
+  }
   /* The narrowest supported column is 280px: compact padding keeps every action on one row. */
   .column-actions > button, .column-actions > div > button { padding: 2px; flex-shrink: 0; }
   .column-actions > div { flex-shrink: 0; }

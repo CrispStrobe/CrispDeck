@@ -9,7 +9,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { listDrafts } from '$lib/db';
   import { initAllClients, type ClientEntry } from '$lib/api/client-factory';
-  import { PenSquare, Send, Loader2, X, ImagePlus, AlertTriangle, Check, BarChart3, Shield, Mic, MicOff, Sparkles, Clock } from '@lucide/svelte';
+  import { PenSquare, Send, Loader2, X, ImagePlus, AlertTriangle, Check, BarChart3, Shield, Mic, MicOff, Sparkles, Clock, Ellipsis, ChevronDown, FileText } from '@lucide/svelte';
   import { i18n } from '$lib/i18n.svelte';
   import AccountPicker from '$lib/components/AccountPicker.svelte';
   import MentionAutocomplete from '$lib/components/MentionAutocomplete.svelte';
@@ -115,7 +115,6 @@
 
   // Templates
   let templates: PostTemplate[] = $state([]);
-  let showTemplates = $state(false);
 
   // Thread gate (Bluesky)
   let threadGate: ThreadGate = $state('everyone');
@@ -125,6 +124,8 @@
 
   // Poll (Mastodon)
   let showPoll = $state(false);
+  /** Marks "more" when an option inside it is not at its default. */
+  const advancedActive = $derived(visibility !== 'public' || threadGate !== 'everyone' || selfLabel !== 'none' || disableQuotes || showPoll);
   let pollOptions = $state(['', '']);
   let pollExpiry = $state(86400); // 24h default
   let pollMultiple = $state(false);
@@ -146,19 +147,20 @@
       await persistDraft(currentSnapshot(), scheduledAt, editingDraftId ?? undefined);
       toast.success(`${i18n.t.workflow.scheduledFor} ${formatScheduledFor(scheduledAt)}`);
       resetComposer();
-      showSchedule = false; scheduleDate = ''; scheduleTime = '';
+      showSchedule = false; showPostMenu = false; scheduleDate = ''; scheduleTime = '';
       await clearAutoSave();
     } catch (e) { error = String(e); }
     finally { posting = false; }
   }
 
   // AI compose
-  let showAIMenu = $state(false);
+  let showMore = $state(false);
+  let showPostMenu = $state(false);
   let aiLoading = $state(false);
   let aiError = $state('');
 
   async function handleAIAction(action: AIAction) {
-    showAIMenu = false;
+    showMore = false;
     aiError = '';
     if (action !== 'alt-text' && !text.trim()) return;
     aiLoading = true;
@@ -276,7 +278,8 @@
         quoteUri = context.options.quoteUri ?? ''; quoteCid = context.options.quoteCid ?? '';
         quoteUrl = context.options.quoteUrl ?? '';
         quoteAuthor = context.display.quoteAuthor; quoteText = context.display.quoteText;
-        if (replyAuthor && !text) text = `@${replyAuthor} `;
+        // Mastodon handles are stored as @user@host; do not mention @@user@host.
+        if (replyAuthor && !text) text = `@${replyAuthor.replace(/^@+/, '')} `;
       }
 
       // Handle shared content from PWA share_target
@@ -612,14 +615,14 @@
 
 <svelte:head><title>CrispDeck — Compose</title><meta name="description" content="Write and crosspost to Mastodon and Bluesky" /></svelte:head>
 
-<div class="p-6 max-w-4xl mx-auto">
+<div class="p-3 md:p-6 max-w-4xl mx-auto">
   <!-- Compose tabs -->
-  <div class="flex items-center gap-1 mb-4">
+  <div class="flex items-center gap-1 mb-2 md:mb-4">
     <a href="{base}/compose" class="px-4 py-2 text-sm font-medium border-b-2 border-[var(--color-primary)] text-[var(--color-text)]">{i18n.t.nav.compose}</a>
     <a href="{base}/drafts" class="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]">{i18n.t.nav.drafts}</a>
   </div>
 
-  <div class="flex items-center gap-2 mb-6">
+  <div class="hidden md:flex items-center gap-2 mb-6">
     <PenSquare size={24} />
     <h1 class="text-2xl font-bold">{i18n.t.compose.title}</h1>
   </div>
@@ -662,7 +665,7 @@
         {#if replyTo}
           <div class="p-3 bg-blue-950/30 border-l-4 border-blue-500 rounded-r-lg text-sm">
             <span class="text-blue-300">{i18n.t.compose.replyingTo}</span>
-            <a href="{base}/profile?handle={encodeURIComponent(replyAuthor)}&platform={replyPlatform}" class="font-medium text-blue-400 hover:underline ml-1">@{replyAuthor}</a>
+            <a href="{base}/profile?handle={encodeURIComponent(replyAuthor)}&platform={replyPlatform}" class="font-medium text-blue-400 hover:underline ml-1">@{replyAuthor.replace(/^@+/, '')}</a>
           </div>
         {/if}
 
@@ -712,13 +715,12 @@
               mentionAutocomplete?.handleKeydown(e);
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); handlePost(); }
             }}
-            class="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg text-[var(--color-text)] text-sm resize-none focus:outline-none focus:border-[var(--color-primary)] {needsThread ? 'border-yellow-500/50' : ''}"
+            class="block w-full px-4 pt-3 pb-8 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg text-[var(--color-text)] text-sm resize-none focus:outline-none focus:border-[var(--color-primary)] {needsThread ? 'border-yellow-500/50' : ''}"
           ></textarea>
           <MentionAutocomplete bind:this={mentionAutocomplete} textarea={textareaEl} bind:text />
 
-          <!-- Character counts with warning thresholds -->
-          <!-- Character count rings -->
-          <div class="mt-1 flex flex-wrap justify-end items-center gap-2.5 text-xs">
+          <!-- Character count rings, in the text box's corner rather than a row of their own -->
+          <div class="absolute bottom-2 right-3 pointer-events-none flex flex-wrap justify-end items-center gap-2.5 text-xs">
             {#if hasBsky}
               {@const pct = Math.min(bskyLen / 300, 1)}
               {@const color = pct >= 1 ? '#facc15' : pct >= 0.9 ? '#f87171' : pct >= 0.8 ? '#fb923c' : 'var(--color-bluesky)'}
@@ -761,8 +763,7 @@
           </div>
         </div>
 
-        <!-- Media with alt text -->
-        <p class="text-xs text-[var(--color-text-muted)]">{i18n.t.compose.mediaLimitHint.replace('{count}', String(mediaLimit))}</p>
+        <!-- Media with alt text (the attachment limit is the media button's tooltip) -->
         {#if mediaFiles.length > mediaLimit}<p role="alert" class="text-xs text-red-400">{i18n.t.compose.tooManyMedia.replace('{count}', String(mediaLimit))}</p>{/if}
         {#if mediaPreviews.length > 0}
           <div class="grid grid-cols-2 gap-3">
@@ -798,14 +799,16 @@
           </div>
         {/if}
 
-        <!-- Toolbar -->
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2">
-            <label title={i18n.t.compose.addMedia} class="p-2 text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] rounded-md cursor-pointer transition-colors {mediaFiles.length >= mediaLimit ? 'opacity-50 pointer-events-none' : ''}">
-              <ImagePlus size={18} />
-              <input type="file" aria-label={i18n.t.compose.addMedia} accept="image/*,video/mp4,video/webm,video/quicktime" disabled={mediaFiles.length >= mediaLimit} multiple class="sr-only" onchange={addMedia} />
-            </label>
-            <GifPicker onselect={addGif} />
+        <!-- Toolbar: a single row at every width. Rarely used options sit behind
+             "more" and the menu beside Post; both panels open above the whole row,
+             so they cannot run off a phone screen. Labels are tooltips (long-press
+             on touch screens). -->
+        <div class="compose-toolbar relative flex items-center gap-0.5 min-w-0">
+          <label title="{i18n.t.compose.addMedia}. {i18n.t.compose.mediaLimitHint.replace('{count}', String(mediaLimit))}" class="tool-btn cursor-pointer {mediaFiles.length >= mediaLimit ? 'opacity-50 pointer-events-none' : ''}">
+            <ImagePlus size={18} />
+            <input type="file" aria-label={i18n.t.compose.addMedia} accept="image/*,video/mp4,video/webm,video/quicktime" disabled={mediaFiles.length >= mediaLimit} multiple class="sr-only" onchange={addMedia} />
+          </label>
+          <GifPicker onselect={addGif} />
             <EmojiPicker onselect={(emoji) => {
               if (textareaEl) {
                 const pos = textareaEl.selectionStart;
@@ -819,70 +822,71 @@
                 text += emoji;
               }
             }} />
+          <button onclick={() => showCW = !showCW} aria-pressed={showCW} title={i18n.t.compose.cwPlaceholder} aria-label={i18n.t.compose.cwPlaceholder}
+            class="tool-btn {showCW ? 'text-yellow-400' : ''}">
+            <AlertTriangle size={18} />
+          </button>
+          <button onclick={() => { showMore = !showMore; showPostMenu = false; }} aria-expanded={showMore} aria-controls="compose-more" title={i18n.t.workflow.advanced} aria-label={i18n.t.workflow.advanced}
+            class="tool-btn relative {showMore ? 'text-[var(--color-primary-text)]' : ''}">
+            {#if aiLoading || dictating}<Loader2 size={18} class="animate-spin" />{:else}<Ellipsis size={18} />{/if}
+            {#if advancedActive}<span class="absolute top-2 right-2 w-1.5 h-1.5 rounded-full bg-[var(--color-primary)]"></span>{/if}
+          </button>
+          <span class="flex-1"></span>
+          {#if videoUploadStatus}
+            <span class="tool-btn text-blue-300" role="status" title={videoUploadStatus === 'uploading' ? 'Uploading video...' : videoUploadStatus === 'processing' ? 'Processing video...' : videoUploadStatus === 'JOB_STATE_COMPLETED' ? 'Video ready' : `Video: ${videoUploadStatus}`}><Loader2 size={16} class="animate-spin" /></span>
+          {/if}
+          <div class="flex items-stretch flex-shrink-0 rounded-md bg-[var(--color-primary)] text-white">
             <button
-              onclick={() => showCW = !showCW}
-              class="px-2 py-1 text-xs font-mono border rounded-md transition-colors {showCW ? 'border-yellow-600 text-yellow-400' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}"
+              onclick={handlePost}
+              data-testid="publish-post"
+              disabled={posting || !hasContent || selectedAccountIds.length === 0}
+              title={selectedAccountIds.length > 1 ? `${needsThread ? i18n.t.compose.postThread : i18n.t.compose.post} → ${selectedAccountIds.length}` : undefined}
+              class="flex items-center gap-1.5 whitespace-nowrap pl-3 pr-2 py-2 text-sm font-medium rounded-l-md hover:bg-[var(--color-primary-hover)] disabled:opacity-50 transition-colors"
             >
-              CW
+              {#if posting}
+                <Loader2 size={14} class="animate-spin" />
+                {i18n.t.compose.posting}
+              {:else}
+                <Send size={14} />
+                {needsThread ? i18n.t.compose.postThread : i18n.t.compose.post}{#if selectedAccountIds.length > 1}<span class="ml-0.5 px-1 rounded bg-white/20 text-[10px]">{selectedAccountIds.length}</span>{/if}
+              {/if}
             </button>
-            <button
-              onclick={toggleDictation}
-              class="p-1.5 rounded-md transition-colors {dictating ? 'text-red-400 bg-red-900/20 animate-pulse' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]'}"
-              title={dictating ? 'Stop dictation' : 'Dictate (speech-to-text)'}
-            >
-              {#if dictating}<MicOff size={16} />{:else}<Mic size={16} />{/if}
+            <button onclick={() => { showPostMenu = !showPostMenu; showMore = false; }} disabled={posting} aria-expanded={showPostMenu} aria-controls="compose-send-options"
+              title={i18n.t.compose.sendOptions} aria-label={i18n.t.compose.sendOptions}
+              class="split-toggle flex items-center px-1.5 border-l border-white/25 rounded-r-md hover:bg-[var(--color-primary-hover)] disabled:opacity-50">
+              <ChevronDown size={14} />
             </button>
+          </div>
 
-            <!-- AI Compose -->
-            {#if isAIConfigured()}
-              <div class="relative">
-                <button
-                  onclick={() => showAIMenu = !showAIMenu}
-                  disabled={aiLoading}
-                  class="p-1.5 rounded-md transition-colors {showAIMenu ? 'text-purple-400 bg-purple-900/20' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]'}"
-                  title={i18n.t.compose.aiAssist}
-                >
-                  {#if aiLoading}<Loader2 size={16} class="animate-spin" />{:else}<Sparkles size={16} />{/if}
+          {#if showMore}
+            <div id="compose-more" class="compose-panel space-y-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick={toggleDictation} class="inline-flex items-center gap-1.5 px-2 py-1.5 text-xs rounded-md border border-[var(--color-border)] {dictating ? 'text-red-400 border-red-700 animate-pulse' : ''}">
+                  {#if dictating}<MicOff size={14} /> {i18n.t.compose.stopDictation}{:else}<Mic size={14} /> {i18n.t.compose.dictate}{/if}
                 </button>
-                {#if showAIMenu}
-                  <!-- Click-outside backdrop -->
-                  <!-- svelte-ignore a11y_no_static_element_interactions -->
-                  <div class="fixed inset-0 z-40" onclick={() => showAIMenu = false} onkeydown={() => {}}></div>
-                  <div class="absolute bottom-full left-0 mb-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg shadow-xl z-50 w-44 py-1">
-                    <button onclick={() => handleAIAction('correct')} disabled={!text.trim()} class="w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
+                {#if isAIConfigured()}
+                  <span class="inline-flex items-center gap-1 text-xs text-[var(--color-text-muted)]"><Sparkles size={12} /> {i18n.t.compose.aiAssist}</span>
+                  <button onclick={() => handleAIAction('correct')} disabled={!text.trim()} class="px-2 py-1.5 text-xs rounded-md border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
                       {i18n.t.compose.aiCorrect}
                     </button>
-                    <button onclick={() => handleAIAction('shorten')} disabled={!text.trim()} class="w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
+                    <button onclick={() => handleAIAction('shorten')} disabled={!text.trim()} class="px-2 py-1.5 text-xs rounded-md border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
                       {i18n.t.compose.aiShorten}
                     </button>
-                    <button onclick={() => handleAIAction('hashtags')} disabled={!text.trim()} class="w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
+                    <button onclick={() => handleAIAction('hashtags')} disabled={!text.trim()} class="px-2 py-1.5 text-xs rounded-md border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
                       {i18n.t.compose.aiHashtags}
                     </button>
                     {#if mediaFiles.length > 0}
-                      <button onclick={() => handleAIAction('alt-text')} class="w-full text-left px-3 py-1.5 text-xs hover:bg-[var(--color-surface-hover)]">
+                      <button onclick={() => handleAIAction('alt-text')} class="px-2 py-1.5 text-xs rounded-md border border-[var(--color-border)] hover:bg-[var(--color-surface-hover)]">
                         {i18n.t.compose.aiAltText}
                       </button>
                     {/if}
-                  </div>
                 {/if}
               </div>
-            {/if}
-            {#if aiError}
-              <span class="text-[10px] text-red-400 max-w-[150px] truncate" title={aiError}>{aiError}</span>
-            {/if}
-
-            <!-- Templates -->
-            <div class="relative">
-              <button
-                onclick={() => showTemplates = !showTemplates}
-                class="px-2 py-1 text-xs border rounded-md transition-colors {showTemplates ? 'border-[var(--color-primary)] text-[var(--color-primary-text)]' : 'border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]'}"
-              >
-                Tpl
-              </button>
-              {#if showTemplates}
-                <div class="absolute bottom-full left-0 mb-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg shadow-xl z-50 w-56 max-h-48 overflow-y-auto py-1">
+              <div>
+                <p class="text-[10px] uppercase tracking-wide text-[var(--color-text-muted)] mb-1">{i18n.t.compose.templatesLabel}</p>
+                <div class="max-h-40 overflow-y-auto">
                   <button
-                    onclick={() => { saveTemplate({ name: text.trim().substring(0, 30) || 'Untitled', text: text.trim(), visibility, contentWarning: showCW ? contentWarning : undefined }); templates = listTemplates(); showTemplates = false; }}
+                    onclick={() => { saveTemplate({ name: text.trim().substring(0, 30) || 'Untitled', text: text.trim(), visibility, contentWarning: showCW ? contentWarning : undefined }); templates = listTemplates(); showMore = false; }}
                     disabled={!text.trim()}
                     class="w-full text-left px-3 py-1.5 text-xs text-[var(--color-primary-text)] hover:bg-[var(--color-surface-hover)] disabled:opacity-30"
                   >
@@ -893,7 +897,7 @@
                     {#each templates as tpl}
                       <div class="flex items-center justify-between px-3 py-1.5 hover:bg-[var(--color-surface-hover)]">
                         <button
-                          onclick={() => { text = tpl.text; if (tpl.visibility) visibility = tpl.visibility as any; if (tpl.contentWarning) { contentWarning = tpl.contentWarning; showCW = true; } showTemplates = false; }}
+                          onclick={() => { text = tpl.text; if (tpl.visibility) visibility = tpl.visibility as any; if (tpl.contentWarning) { contentWarning = tpl.contentWarning; showCW = true; } showMore = false; }}
                           class="flex-1 text-left text-xs truncate"
                         >
                           {tpl.name}
@@ -907,12 +911,8 @@
                     <p class="px-3 py-1.5 text-[10px] text-[var(--color-text-muted)]">{i18n.t.compose.noTemplates}</p>
                   {/if}
                 </div>
-              {/if}
-            </div>
-
-            <details class="relative">
-              <summary class="text-xs cursor-pointer whitespace-nowrap">{i18n.t.workflow.advanced}</summary>
-              <div class="absolute z-30 right-0 w-64 p-3 space-y-3 rounded-lg bg-[var(--color-surface)] border border-[var(--color-border)] shadow-xl">
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
             {#if hasMasto}
               <select
                 bind:value={visibility}
@@ -961,46 +961,15 @@
               </label>
             {/if}
               </div>
-            </details>
-          </div>
-
-          {#if timingInsights.length > 0}
-            <div class="flex items-center gap-3 text-[10px] text-[var(--color-text-muted)]">
-              <Clock size={10} />
-              {#each timingInsights as insight}
-                <span>
-                  <span class="w-1.5 h-1.5 rounded-full inline-block" style="background: {insight.platform === 'bluesky' ? 'var(--color-bluesky)' : insight.platform === 'threads' ? 'var(--color-threads, #000)' : 'var(--color-mastodon)'}"></span>
-                  {i18n.t.compose.bestTime} {formatHour(insight.bestHour)}
-                </span>
-              {/each}
             </div>
           {/if}
-
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
-            {#if videoUploadStatus}
-              <span class="flex items-center gap-1.5 text-xs text-blue-300">
-                <Loader2 size={12} class="animate-spin" />
-                {videoUploadStatus === 'uploading' ? 'Uploading video...' : videoUploadStatus === 'processing' ? 'Processing video...' : videoUploadStatus === 'JOB_STATE_COMPLETED' ? 'Video ready' : `Video: ${videoUploadStatus}`}
-              </span>
-            {/if}
-            <button
-              onclick={handleSaveDraft}
-              disabled={!hasContent || posting}
-              class="px-3 py-2 text-sm whitespace-nowrap text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30"
-            >
-              {i18n.t.compose.saveDraft}
-            </button>
-            <div class="relative">
-              <button
-                onclick={() => showSchedule = !showSchedule}
-                disabled={!hasContent || posting}
-                class="flex items-center gap-1 px-3 py-2 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] disabled:opacity-30"
-              >
-                <Clock size={14} />
-                {i18n.t.drafts.schedule}
+          {#if showPostMenu}
+            <div id="compose-send-options" class="compose-panel space-y-2">
+              <button onclick={() => { showPostMenu = false; handleSaveDraft(); }} disabled={!hasContent || posting} class="w-full flex items-center gap-2 px-2 py-2 text-sm rounded-md hover:bg-[var(--color-surface-hover)] disabled:opacity-30">
+                <FileText size={14} /> {i18n.t.compose.saveDraft}
               </button>
-              {#if showSchedule}
-                <div class="absolute bottom-full right-0 mb-1 p-3 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg shadow-xl z-50 w-56">
+              <div class="border-t border-[var(--color-border)] pt-2">
+                <p class="flex items-center gap-2 px-2 text-sm"><Clock size={14} /> {i18n.t.drafts.schedule}</p>
                   <div class="space-y-2">
                     <p class="text-xs text-[var(--color-text-muted)]">{i18n.t.workflow.scheduleHint}</p>
                     <p class="text-xs">{i18n.t.workflow.timezone}: {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
@@ -1019,25 +988,26 @@
                       {i18n.t.compose.schedulePost}
                     </button>
                   </div>
-                </div>
-              {/if}
+              </div>
             </div>
-            <button
-              onclick={handlePost}
-              data-testid="publish-post"
-              disabled={posting || !hasContent || selectedAccountIds.length === 0}
-              class="flex items-center gap-2 whitespace-nowrap px-5 py-2 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white text-sm font-medium rounded-md disabled:opacity-50 transition-colors"
-            >
-              {#if posting}
-                <Loader2 size={14} class="animate-spin" />
-                {i18n.t.compose.posting}
-              {:else}
-                <Send size={14} />
-                {needsThread ? 'Post Thread' : 'Post'}{selectedAccountIds.length > 1 ? ` to ${selectedAccountIds.length} accounts` : ''}
-              {/if}
-            </button>
-          </div>
+          {/if}
         </div>
+        {#if aiError}
+          <p class="text-[10px] text-red-400 truncate" title={aiError}>{aiError}</p>
+        {/if}
+
+          {#if timingInsights.length > 0}
+            <div class="flex items-center gap-3 text-[10px] text-[var(--color-text-muted)]">
+              <Clock size={10} />
+              {#each timingInsights as insight}
+                <span>
+                  <span class="w-1.5 h-1.5 rounded-full inline-block" style="background: {insight.platform === 'bluesky' ? 'var(--color-bluesky)' : insight.platform === 'threads' ? 'var(--color-threads, #000)' : 'var(--color-mastodon)'}"></span>
+                  {i18n.t.compose.bestTime} {formatHour(insight.bestHour)}
+                </span>
+              {/each}
+            </div>
+          {/if}
+
 
         <!-- Poll creator (Mastodon only) -->
         {#if showPoll && hasMasto}
@@ -1107,3 +1077,12 @@
     </fieldset>
   {/if}
 </div>
+
+<style>
+  .tool-btn { display: inline-flex; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 0.375rem; color: var(--color-text-muted); }
+  .tool-btn:hover { color: var(--color-text); background: var(--color-surface-hover); }
+  .compose-toolbar :global(.split-toggle) { min-width: 2rem; }
+  /* Panels span the toolbar instead of hanging off one button. */
+  .compose-panel { position: absolute; z-index: 30; bottom: calc(100% + 0.25rem); left: 0; right: 0; max-height: min(24rem, 60dvh); overflow-y: auto; padding: 0.75rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 0.5rem; box-shadow: 0 8px 24px #0006; }
+  @media (width >= 48rem) { .compose-panel { left: auto; width: 22rem; } }
+</style>

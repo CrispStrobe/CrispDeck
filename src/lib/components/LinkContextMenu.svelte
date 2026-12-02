@@ -91,7 +91,7 @@
         } catch { /* Reconnect unreadable sessions in Settings. */ }
       }
       if (!connected || !client) {
-        await goto(`${base}/settings?tab=appearance#wallabag-url`);
+        await goto(`${base}/settings?tab=account#wallabag-url`);
         return;
       }
       pendingToast = toast.info(i18n.t.linkMenu.wallabagSaving, 0);

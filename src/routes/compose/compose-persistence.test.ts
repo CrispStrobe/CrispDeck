@@ -66,6 +66,10 @@ function input(target: HTMLElement, selector: string, value: string) {
   field.value = value; field.dispatchEvent(new Event('input', { bubbles: true })); flushSync();
 }
 async function saveDraft(target: HTMLElement) {
+  // Save Draft lives in the menu beside Post.
+  if (![...target.querySelectorAll('button')].some(item => item.textContent?.trim() === 'Save Draft')) {
+    target.querySelector<HTMLButtonElement>('button[aria-label="Draft and schedule"]')?.click(); flushSync();
+  }
   const button = [...target.querySelectorAll('button')].find(item => item.textContent?.trim() === 'Save Draft');
   expect(button?.disabled).toBe(false);
   button!.click(); flushSync();

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 
 const SERVER = 'https://wallabag-reader.example';
-const SETTINGS = '/settings?tab=appearance#wallabag-settings';
+const SETTINGS = '/settings?tab=account#wallabag-settings';
 
 function deferred() {
   let resolve!: () => void;

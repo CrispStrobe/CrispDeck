@@ -26,7 +26,7 @@
   import { startBlueskyOAuth, OAUTH_UNAVAILABLE_IN_APP } from '$lib/api/bluesky-oauth';
   import { goto } from '$app/navigation';
   import { revokeMastodonToken } from '$lib/mastodon-app';
-  import { getOAuthWindowMode, setOAuthWindowMode, isMobile, type OAuthWindowMode } from '$lib/oauth-window';
+  import { getOAuthWindowMode, setOAuthWindowMode, isMobile, threadsSignInAvailable, type OAuthWindowMode } from '$lib/oauth-window';
   import { invalidateClientCache } from '$lib/api/client-factory';
   import { i18n, type Language } from '$lib/i18n.svelte';
   import { getDensity, saveDensity, applyDensity, getDensityOptions, type DensityMode } from '$lib/density';
@@ -517,6 +517,7 @@
   const oauthAvailable = true;
   let oauthMode = $state<OAuthWindowMode>(getOAuthWindowMode());
   const oauthMobile = isMobile();
+  const threadsSignIn = threadsSignInAvailable();
   let bskyAuthMode: 'app-password' | 'oauth' = $state(oauthAvailable ? 'oauth' : 'app-password');
   let bskyHandle = $state('');
   let bskyAppPassword = $state('');
@@ -575,15 +576,23 @@
     }
   }
 
+  // The row's own spinner and a toast: the page-level error sits at the top of
+  // Settings, out of sight of the account list, so a failure looked like the
+  // button doing nothing.
+  // A sign-in abandoned in the browser keeps waiting for its redirect for up
+  // to five minutes; the button used to stay disabled all that time. A new
+  // tap simply starts a new attempt, and only the newest one reports back.
+  let reconnectingId = $state<number | null>(null);
+  let reconnectAttempt = 0;
   async function reconnectBluesky(account: Account) {
-    if (bskyLoading) return;
-    bskyLoading = true;
-    error = '';
+    const attempt = ++reconnectAttempt;
+    reconnectingId = account.id;
     try {
-      await startBlueskyOAuth(account.handle);
+      await startBlueskyOAuth(account.handle.replace(/^@+/, ''));
     } catch (e) {
-      error = String(e);
-      bskyLoading = false;
+      if (attempt === reconnectAttempt) toast.error(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (attempt === reconnectAttempt) reconnectingId = null;
     }
   }
 
@@ -993,8 +1002,8 @@
                   <Star size={14} />
                 </button>
               {/if}
-              <button onclick={() => reconnectBluesky(account)} disabled={bskyLoading} title={i18n.t.settings.reconnectOAuth} aria-label={i18n.t.settings.reconnectOAuth} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-bluesky)] transition-colors disabled:opacity-50">
-                <RefreshCw size={14} />
+              <button onclick={() => reconnectBluesky(account)} title={i18n.t.settings.reconnectOAuth} aria-label={i18n.t.settings.reconnectOAuth} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-bluesky)] transition-colors disabled:opacity-50">
+                <RefreshCw size={14} class={reconnectingId === account.id ? 'animate-spin' : ''} />
               </button>
               <button onclick={() => removeAccount(account.id)} title={i18n.t.settings.removeAccount} class="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-danger)] transition-colors">
                 <Trash2 size={14} />
@@ -1109,6 +1118,7 @@
         <div class="w-3 h-3 rounded-full bg-[var(--color-threads,#000)]"></div>
         {i18n.t.settings.threadsAccounts}
       </h2>
+      {#if threadsSignIn}
       <button
         onclick={() => showThreadsForm = !showThreadsForm}
         class="flex items-center gap-1 px-3 py-1.5 text-sm bg-[var(--color-threads,#000)] hover:opacity-90 rounded-md transition-opacity"
@@ -1116,9 +1126,10 @@
         <Plus size={14} />
         {i18n.t.settings.add}
       </button>
+      {/if}
     </div>
 
-    {#if showThreadsForm}
+    {#if threadsSignIn && showThreadsForm}
       <div class="mb-4 p-4 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)]">
         <div class="space-y-3">
           {#if !threadsAdvanced && threadsProxyAvailable}
@@ -1237,7 +1248,7 @@
 
     {#if threadsAccounts.length === 0}
       <p class="text-sm text-[var(--color-text-muted)] p-4 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)]">
-        No Threads accounts connected.
+        {threadsSignIn ? 'No Threads accounts connected.' : i18n.t.settings.threadsMobileUnavailable}
       </p>
     {:else}
       <div class="space-y-2">
@@ -1268,6 +1279,40 @@
         {/each}
       </div>
     {/if}
+  </section>
+
+  <!-- Wallabag (read-it-later; the Reader appears under Library once connected) -->
+  <section class="mb-8">
+    <h2 class="text-lg font-semibold mb-3">{i18n.t.settings.wallabagTitle}</h2>
+    <div class="p-4 bg-[var(--color-surface)] rounded-lg border border-[var(--color-border)]">
+      <div id="wallabag-settings">
+        <label for="wallabag-url" class="text-sm text-[var(--color-text-muted)]">{i18n.t.linkMenu.wallabagInstance}</label>
+        <input id="wallabag-url" type="url" bind:value={wallabagUrl} disabled={wallabagBusy} onchange={handleWallabagUrlChange} placeholder="https://wallabag.example.com" class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md text-sm" />
+        <p class="text-[10px] text-[var(--color-text-muted)]">{i18n.t.linkMenu.wallabagHint}</p>
+        {#if $wallabagAvailability.status === 'ready'}
+          <p class="mt-2 text-sm" role="status">{i18n.t.wallabagReader.connectedStatus}</p>
+        {:else}
+        <div class="grid gap-2 mt-2 sm:grid-cols-2">
+          <label class="text-xs">{i18n.t.linkMenu.wallabagClientId}<input type="text" autocomplete="off" bind:value={wallabagClientId} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
+          <label class="text-xs">{i18n.t.linkMenu.wallabagClientSecret}<input type="password" autocomplete="off" bind:value={wallabagClientSecret} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
+          <label class="text-xs">{i18n.t.linkMenu.wallabagUsername}<input type="text" autocomplete="username" bind:value={wallabagUsername} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
+          <label class="text-xs">{i18n.t.linkMenu.wallabagPassword}<input type="password" autocomplete="current-password" bind:value={wallabagPassword} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
+        </div>
+        {/if}
+        <div class="flex gap-2 mt-2">
+          {#if $wallabagAvailability.status !== 'ready'}<button disabled={wallabagBusy} onclick={connectWallabagAccount} class="px-3 py-2 rounded-md bg-[var(--color-primary)] text-white text-xs">{i18n.t.linkMenu.wallabagConnect}</button>{/if}
+          <button disabled={wallabagBusy} onclick={disconnectWallabagAccount} class="px-3 py-2 rounded-md border border-[var(--color-border)] text-xs">{i18n.t.linkMenu.wallabagDisconnect}</button>
+          {#if $wallabagAvailability.status === 'ready'}
+            <a href="{base}/wallabag" class="px-3 py-2 rounded-md border border-[var(--color-border)] text-xs">{i18n.t.nav.wallabag}</a>
+          {/if}
+        </div>
+      </div>
+
+      <label class="flex items-center gap-2 text-sm mt-3">
+        <input type="checkbox" bind:checked={wallabagThumbnails} onchange={() => writeString('crispdeck-wallabag-thumbnails', String(wallabagThumbnails))} />
+        {i18n.t.wallabagReader.thumbnails}
+      </label>
+    </div>
   </section>
 
   {/if}
@@ -1351,34 +1396,6 @@
           class="w-4 h-4 accent-[var(--color-primary)]"
         />
       </div>
-
-      <div id="wallabag-settings">
-        <label for="wallabag-url" class="text-sm text-[var(--color-text-muted)]">{i18n.t.linkMenu.wallabagInstance}</label>
-        <input id="wallabag-url" type="url" bind:value={wallabagUrl} disabled={wallabagBusy} onchange={handleWallabagUrlChange} placeholder="https://wallabag.example.com" class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md text-sm" />
-        <p class="text-[10px] text-[var(--color-text-muted)]">{i18n.t.linkMenu.wallabagHint}</p>
-        {#if $wallabagAvailability.status === 'ready'}
-          <p class="mt-2 text-sm" role="status">{i18n.t.wallabagReader.connectedStatus}</p>
-        {:else}
-        <div class="grid gap-2 mt-2 sm:grid-cols-2">
-          <label class="text-xs">{i18n.t.linkMenu.wallabagClientId}<input type="text" autocomplete="off" bind:value={wallabagClientId} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
-          <label class="text-xs">{i18n.t.linkMenu.wallabagClientSecret}<input type="password" autocomplete="off" bind:value={wallabagClientSecret} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
-          <label class="text-xs">{i18n.t.linkMenu.wallabagUsername}<input type="text" autocomplete="username" bind:value={wallabagUsername} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
-          <label class="text-xs">{i18n.t.linkMenu.wallabagPassword}<input type="password" autocomplete="current-password" bind:value={wallabagPassword} disabled={wallabagBusy} class="mt-1 w-full px-3 py-2 bg-[var(--color-bg)] border border-[var(--color-border)] rounded-md" /></label>
-        </div>
-        {/if}
-        <div class="flex gap-2 mt-2">
-          {#if $wallabagAvailability.status !== 'ready'}<button disabled={wallabagBusy} onclick={connectWallabagAccount} class="px-3 py-2 rounded-md bg-[var(--color-primary)] text-white text-xs">{i18n.t.linkMenu.wallabagConnect}</button>{/if}
-          <button disabled={wallabagBusy} onclick={disconnectWallabagAccount} class="px-3 py-2 rounded-md border border-[var(--color-border)] text-xs">{i18n.t.linkMenu.wallabagDisconnect}</button>
-          {#if $wallabagAvailability.status === 'ready'}
-            <a href="{base}/wallabag" class="px-3 py-2 rounded-md border border-[var(--color-border)] text-xs">{i18n.t.nav.wallabag}</a>
-          {/if}
-        </div>
-      </div>
-
-      <label class="flex items-center gap-2 text-sm mt-3 mb-4">
-        <input type="checkbox" bind:checked={wallabagThumbnails} onchange={() => writeString('crispdeck-wallabag-thumbnails', String(wallabagThumbnails))} />
-        {i18n.t.wallabagReader.thumbnails}
-      </label>
 
       <!-- Media preview mode -->
       <div class="flex items-center justify-between">
